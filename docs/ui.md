@@ -235,7 +235,8 @@ size limit.
 The storage form (`StorageForm`, admins only) takes its fields from the storage on every open (`name: null` → empty),
 and "Cancel" resets the draft. The description is sent as is, and an empty string clears it (the backend reads `null`
 as "do not change"). The photo must be `image/jpeg|png|webp|heic|heif|gif` up to 10 MB (the backend's `PHOTO_MAX`,
-checked before sending). `PUT /storages/{id}/photo` is a separate mutation after a successful `POST`/`PATCH`: the form
+checked before sending). The picker (`PhotoPicker`) hides the native input behind a «Choose photo» label-button and
+shows a small preview (object URL, revoked on change and unmount), the file name and «Remove». `PUT /storages/{id}/photo` is a separate mutation after a successful `POST`/`PATCH`: the form
 closes and the list refreshes at once, and a photo error gets its own toast "Storage saved, but the photo failed to
 upload", so sending again does not create a second channel.
 

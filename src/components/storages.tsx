@@ -1,10 +1,10 @@
-import { PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react'
-import { type FormEvent, type ReactNode, useState } from 'react'
+import { ImageIcon, PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react'
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { ChannelsRing, IoTag, PageTitle, Section, Stat, StorageIcon, UploadPulse, WRITTEN } from '@/components/fx'
 import { Confirm } from '@/components/confirm'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -201,7 +201,7 @@ export function StorageForm({ storage }: { storage?: Storage }) {
           </div>
           <div className="grid gap-2">
             <Label htmlFor="storage-photo">{t('storages.photo')}</Label>
-            <Input id="storage-photo" type="file" accept={PHOTO_TYPES} onChange={(e) => pick(e.target)} />
+            <PhotoPicker id="storage-photo" photo={photo} onChange={(input) => (input.files?.length ? pick(input) : setPhoto(null))} />
             {storage?.has_photo && (
               <Button type="button" variant="link" className="justify-self-start px-0" onClick={() => removePhoto.mutate()}>
                 {t('storages.deletePhoto')}
@@ -216,6 +216,46 @@ export function StorageForm({ storage }: { storage?: Storage }) {
         </form>
       </DialogContent>
     </Dialog>
+  )
+}
+
+function PhotoPicker({ id, photo, onChange }: { id: string; photo: File | null; onChange: (input: HTMLInputElement) => void }) {
+  const input = useRef<HTMLInputElement>(null)
+  const preview = useRef<HTMLImageElement>(null)
+  useEffect(() => {
+    if (!photo || !preview.current) return
+    const url = URL.createObjectURL(photo)
+    preview.current.src = url
+    return () => URL.revokeObjectURL(url)
+  }, [photo])
+
+  function clear() {
+    if (!input.current) return
+    input.current.value = ''
+    onChange(input.current)
+  }
+
+  return (
+    <div className="flex items-center gap-3">
+      <input ref={input} id={id} type="file" accept={PHOTO_TYPES} className="peer sr-only" onChange={(e) => onChange(e.target)} />
+      <label
+        htmlFor={id}
+        className={`${buttonVariants({ variant: 'outline', size: 'sm' })} cursor-pointer peer-focus-visible:border-ring peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring/50`}
+      >
+        <ImageIcon /> {t('storages.pickPhoto')}
+      </label>
+      {photo && (
+        <>
+          <img ref={preview} alt="" className="size-10 shrink-0 border border-border object-cover" />
+          <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground" title={photo.name}>
+            {photo.name}
+          </span>
+          <Button type="button" variant="ghost" size="sm" onClick={clear}>
+            {t('storages.unpickPhoto')}
+          </Button>
+        </>
+      )}
+    </div>
   )
 }
 

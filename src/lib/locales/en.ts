@@ -542,6 +542,8 @@ export const en: Record<Key, Entry> = {
   'storages.photoDeleted': 'Photo deleted',
   'storages.photoFailed': 'Storage saved, but the photo was not uploaded: {error}',
   'storages.photoTooBig': 'Photo is larger than {limit}',
+  'storages.pickPhoto': 'Choose photo',
+  'storages.unpickPhoto': 'Remove',
   'storages.size': 'size',
   'storages.totals': 'Totals',
   'tasks.cancel': 'Cancel',

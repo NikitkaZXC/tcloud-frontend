@@ -542,6 +542,8 @@ export const ru = {
   'storages.photoDeleted': 'Фото удалено',
   'storages.photoFailed': 'Хранилище сохранено, но фото не загрузилось: {error}',
   'storages.photoTooBig': 'Фото больше {limit}',
+  'storages.pickPhoto': 'Выбрать фото',
+  'storages.unpickPhoto': 'Убрать',
   'storages.size': 'объём',
   'storages.totals': 'Итоги',
   'tasks.cancel': 'Отменить',

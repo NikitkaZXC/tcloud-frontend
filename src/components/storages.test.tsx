@@ -10,6 +10,9 @@ vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
 const storage = { id: 's1', path: 'tcloud/s1', name: 'Photos', description: 'old', has_photo: false, available: true } as Storage
 
+URL.createObjectURL = vi.fn(() => 'blob:preview')
+URL.revokeObjectURL = vi.fn()
+
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.clearAllMocks()
@@ -76,5 +79,23 @@ describe('StorageForm', () => {
     await user.click(screen.getByRole('button', { name: 'Создать канал' }))
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1))
     expect(bodies(fetch)[0][1]).toBe('/api/storages')
+  })
+
+  it('previews the chosen photo and removes it before sending', async () => {
+    const fetch = vi.fn(async () => json(201, storage))
+    vi.stubGlobal('fetch', fetch)
+    renderApp(<StorageForm />)
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: /Создать/ }))
+    await user.type(screen.getByLabelText('Название канала'), 'New')
+    await user.upload(screen.getByLabelText('Выбрать фото'), new File(['x'], 'cat.png', { type: 'image/png' }))
+    expect(screen.getByText('cat.png')).toBeTruthy()
+    expect(screen.getByRole('dialog').querySelector('img')?.getAttribute('src')).toBe('blob:preview')
+    await user.click(screen.getByRole('button', { name: 'Убрать' }))
+    expect(screen.queryByText('cat.png')).toBeNull()
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:preview')
+    await user.click(screen.getByRole('button', { name: 'Создать канал' }))
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1))
+    expect(bodies(fetch)).toEqual([['POST', '/api/storages', { name: 'New', description: '' }]])
   })
 })
