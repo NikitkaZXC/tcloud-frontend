@@ -65,7 +65,7 @@ docker build -t tcloud-frontend .
 docker run -p 8080:80 -e API_UPSTREAM=http://app:8000 tcloud-frontend
 ```
 
-Prebuilt image (published on every `v*.*.*` tag):
+Prebuilt image (published by release-please when its release PR is merged, see [docs](docs/README.md)):
 
 ```bash
 docker run -p 8080:80 -e API_UPSTREAM=http://app:8000 ghcr.io/nikitkazxc/tcloud-frontend:latest

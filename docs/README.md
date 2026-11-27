@@ -15,8 +15,12 @@ works, with Mermaid diagrams checked against the code.
 
 - CI (`.github/workflows/ci.yml`) on push to `main` and on pull requests (a new run cancels the previous one): `npm ci`,
   `npm run lint`, `npm test`, `npm run build` on Node 26 (same as the `Dockerfile`; bump both together).
-- Release (`.github/workflows/release.yml`): a `v*.*.*` tag builds the `Dockerfile` and pushes it to
-  `ghcr.io/nikitkazxc/tcloud-frontend`.
+- Release (`.github/workflows/release-please.yml`, release-please, `release-type: node`): every push to `main` updates
+  a release PR built from Conventional Commits (`feat:` = minor, `fix:` = patch, `!` = major) that bumps `package.json`,
+  `package-lock.json`, `.release-please-manifest.json` and `CHANGELOG.md`. Merging it tags `vX.Y.Z`, creates the GitHub
+  release and, in the same run, builds the `Dockerfile` and pushes `ghcr.io/nikitkazxc/tcloud-frontend:{X.Y.Z,X.Y,latest}`
+  (a tag pushed with `GITHUB_TOKEN` triggers no other workflow, so there is no separate tag workflow; a failed image
+  push is retried with "Re-run failed jobs").
 - Dependabot (`.github/dependabot.yml`) updates npm, the `Dockerfile` base images and GitHub Actions once a month: all
   updates of an ecosystem in one PR, at most 2 open PRs per ecosystem.
 - Tested in Chrome and Safari (WebKit); Firefox has not been tested.

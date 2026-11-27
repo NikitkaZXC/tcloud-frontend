@@ -60,6 +60,12 @@ docker build -t tcloud-frontend .
 docker run -p 8080:80 -e API_UPSTREAM=http://app:8000 tcloud-frontend
 ```
 
+Готовый образ (публикует release-please после слияния его release PR, см. [docs](docs/README.md)):
+
+```bash
+docker run -p 8080:80 -e API_UPSTREAM=http://app:8000 ghcr.io/nikitkazxc/tcloud-frontend:latest
+```
+
 Вход — пользователем tcloud (root: `ROOT_LOGIN` / `ROOT_PASSWORD` из `../tcloud-backend/.env`). В проде перед nginx
 нужен HTTPS (cookie `Secure`).
 
