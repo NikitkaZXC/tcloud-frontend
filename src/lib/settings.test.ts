@@ -73,7 +73,7 @@ describe('settings', () => {
     const sort = sortOf(DEFAULT_SETTINGS.interface)
     expect(sort).toEqual({ key: 'name', desc: false, foldersFirst: true })
     expect(sortPatch({ key: 'size', desc: true, foldersFirst: false })).toEqual({ interface: { sort_by: 'size', sort_order: 'desc', folders_first: false } })
-    expect(uploadOptions(DEFAULT_SETTINGS.uploads)).toEqual({ send_as: 'file', on_conflict: 'error', priority: 'normal', allow_unscannable: false, encrypt: true })
+    expect(uploadOptions(DEFAULT_SETTINGS.uploads)).toEqual({ send_as: 'file', on_conflict: 'error', priority: 'normal', allow_unscannable: false, skip_scan: false, encrypt: true })
     expect(uploadOptions({ ...DEFAULT_SETTINGS.uploads, send_as: 'media' }).encrypt).toBe(false)
   })
 

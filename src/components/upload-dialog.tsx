@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { isAdmin, useMe } from '@/hooks/use-me'
+import { useAccount } from '@/hooks/use-storages'
 import { api, errorText, showError } from '@/lib/api'
 import type { Picked } from '@/lib/dir-upload'
 import { filesCount, formatBytes, joinPath, parseUrlLines } from '@/lib/format'
@@ -59,6 +60,7 @@ const CONFLICT_HINTS = { error: 'upload.conflictErrorHint', replace: 'upload.con
 
 function OptionsFields({ options, setOptions }: { options: Options; setOptions: (o: Options) => void }) {
   const admin = isAdmin(useMe().data)
+  const antivirus = useAccount().data?.antivirus_enabled !== false
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <Field label={t('upload.sendAs')} hint={t(SEND_AS_HINTS[options.send_as])}>
@@ -99,7 +101,8 @@ function OptionsFields({ options, setOptions }: { options: Options; setOptions: 
       </Field>
       <div className="grid content-start gap-3 sm:col-span-2 sm:grid-cols-2">
         <Check label={t('upload.encrypt')} hint={t('upload.encryptHint')} checked={options.encrypt} disabled={options.send_as !== 'file'} onChange={(encrypt) => setOptions({ ...options, encrypt })} />
-        <Check label={t('upload.unscannable')} hint={t('upload.unscannableHint')} checked={options.allow_unscannable} onChange={(allow_unscannable) => setOptions({ ...options, allow_unscannable })} />
+        <Check label={t('upload.unscannable')} hint={t('upload.unscannableHint')} checked={options.allow_unscannable} disabled={options.skip_scan} onChange={(allow_unscannable) => setOptions({ ...options, allow_unscannable })} />
+        {antivirus && <Check label={t('upload.skipScan')} hint={t('upload.skipScanHint')} checked={options.skip_scan} onChange={(skip_scan) => setOptions({ ...options, skip_scan })} />}
       </div>
     </div>
   )

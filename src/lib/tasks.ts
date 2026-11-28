@@ -65,7 +65,8 @@ function codeText(key: string, params: TaskWarning['params'], fallback: string):
   return t(key as Key, { ...params, ...('count' in params && { n: params.count }), ...(typeof params.limit === 'number' && { limit: formatBytes(params.limit) }) })
 }
 
-export const warningText = (warning: TaskWarning) => codeText(`taskWarning.${warning.code}`, warning.params, warning.message)
+export const warningText = (warning: TaskWarning) =>
+  codeText(warning.code === 'scan_skipped' ? `taskWarning.scan_skipped.${warning.params.reason}` : `taskWarning.${warning.code}`, warning.params, warning.message)
 
 export const waitingText = (waiting: TaskWaiting) =>
   codeText(waiting.code === 'queue' ? `taskWaiting.queue.${waiting.params.queue}` : `taskWaiting.${waiting.code}`, waiting.params, waiting.reason)

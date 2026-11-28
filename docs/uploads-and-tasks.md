@@ -40,7 +40,9 @@ flowchart LR
   `withSendAs` turns `encrypt` off for `media` and on for `file`. Every option is sent explicitly in the query string.
 - Upload dialog: the file list (name with an ellipsis, size on the right) scrolls inside itself and the dialog is never
   taller than the screen; the "Send as", "If the file exists" and "Priority" fields show a hint for the chosen option
-  under the field; "Encrypt" is disabled (not hidden) unless sending as a file; at the bottom, "N files · size" on the
+  under the field; "Encrypt" is disabled (not hidden) unless sending as a file; "Skip antivirus scan" sends
+  `skip_scan` (never preset from settings, also in URL batch items and upload sessions), hidden when
+  `GET /api/account` → `antivirus_enabled` is false, and disables "Accept unscannable" while checked; at the bottom, "N files · size" on the
   left and "Upload" on the right.
 
 ## Sending files
@@ -262,13 +264,15 @@ to `queued`. The "Retry" button appears only with `task.retryable` (backend: `so
 Waiting reasons and warnings are translated by backend codes (`waitingText`, `warningText` in `lib/tasks.ts`):
 `task.waiting.code` → the `taskWaiting.<code>` key (for `queue`, `taskWaiting.queue.<params.queue>`), each
 `task.warning_details[]` → `taskWarning.<code>` with `params` (`count` goes into the plural as `n`, a `limit` in bytes
-is formatted by `formatBytes`, e.g. `too_big_to_scan`). An unknown code (and `other`) is shown as the backend's English
+is formatted by `formatBytes`, e.g. `too_big_to_scan`; `scan_skipped` uses `taskWarning.scan_skipped.<params.reason>`,
+`requested` or `disabled`). An unknown code (and `other`) is shown as the backend's English
 text (`reason` / `message`). The code table is in `tcloud-backend/docs/flows/uploads.md`.
 
 ### Steps and cancel in the upload widget
 
 `task.step` (the backend step code, table in `tcloud-backend/docs/flows/uploads.md`, "Steps") is labelled by
-`stepLabel` (`step.<code>` keys, an unknown code as is); `stepFraction` gives the bar from `step_progress` (`null` → a
+`stepLabel` (`step.<code>` keys, an unknown code as is; `stepText` adds the percent to `scanning`, e.g. "Antivirus
+scan 42%", from `step_progress` = ClamAV bytes; `eta` may be `null` there); `stepFraction` gives the bar from `step_progress` (`null` → a
 striped indeterminate `Progress`); speed/remaining time are shown only for measured steps (`isMeasured`:
 `downloading`, `analyzing`, `scanning`, `encrypting`, `sending`, `archiving`); `progress`/`speed`/`eta` refer to the
 current step. The phase chain (`lib/steps.ts`):

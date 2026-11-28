@@ -22,6 +22,7 @@ export interface Settings {
     on_conflict: OnConflict
     allow_unscannable: boolean
     previews: boolean
+    antivirus: boolean
     max_file_size: number
     webhook_url: string | null
   }
@@ -50,7 +51,7 @@ export interface Settings {
 export type SettingsPatch = { [G in keyof Settings]?: Partial<Settings[G]> }
 
 export const DEFAULT_SETTINGS: Settings = {
-  uploads: { encrypt: true, send_as: 'file', priority: 'normal', on_conflict: 'error', allow_unscannable: false, previews: true, max_file_size: 0, webhook_url: null },
+  uploads: { encrypt: true, send_as: 'file', priority: 'normal', on_conflict: 'error', allow_unscannable: false, previews: true, antivirus: true, max_file_size: 0, webhook_url: null },
   archives: { format: 'zip', priority: 'normal' },
   interface: {
     language: null,
@@ -241,6 +242,7 @@ export function uploadOptions(uploads: Settings['uploads']): Omit<UploadOptions,
     on_conflict: uploads.on_conflict,
     priority: uploads.priority,
     allow_unscannable: uploads.allow_unscannable,
+    skip_scan: false,
     encrypt: uploads.send_as === 'file' && uploads.encrypt,
   }
 }

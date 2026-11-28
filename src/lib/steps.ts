@@ -68,5 +68,10 @@ export const isMeasured = (task: Pick<Task, 'status' | 'step'>) => task.status =
 export const stepFraction = (task: Pick<Task, 'status' | 'step_progress'>) =>
   task.status === 'running' && task.step_progress != null ? Math.min(Math.max(task.step_progress, 0), 1) : null
 
+export function stepText(task: Pick<Task, 'status' | 'step' | 'step_progress'>): string {
+  const fraction = task.step === 'scanning' ? stepFraction(task) : null
+  return task.step ? (fraction == null ? stepLabel(task.step) : `${stepLabel(task.step)} ${Math.floor(fraction * 100)}%`) : ''
+}
+
 export const canCancel = (task: Pick<Task, 'status' | 'cancel_requested'>, inFlight: boolean) =>
   !inFlight && !task.cancel_requested && !FINISHED_STATUSES.includes(task.status)

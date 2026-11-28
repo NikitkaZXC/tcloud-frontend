@@ -18,7 +18,7 @@ import { markRead } from '@/lib/reads'
 import { useStorages } from '@/hooks/use-storages'
 import { taskTitle } from '@/lib/names'
 import { forgetTask, forgetTasks, stageLabel, statusLabel, TASK_STATUS, taskFraction, trackTask, useTrackedTasks, waitingText, warningText } from '@/lib/tasks'
-import { isMeasured, stepLabel } from '@/lib/steps'
+import { isMeasured, stepText } from '@/lib/steps'
 import { settingsError, type TasksFilter, updateSettings, useSettings, visibleTasks } from '@/lib/settings'
 import type { Priority, Task } from '@/lib/types'
 
@@ -97,7 +97,7 @@ export function TaskCard({ task }: { task: Task }) {
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant={status.variant}>{status.label}</Badge>
           {task.step && task.status !== 'done' ? (
-            <span className="text-xs text-muted-foreground">{task.cancel_requested && !finished ? t('uploads.cancelling') : stepLabel(task.step)}</span>
+            <span className="text-xs text-muted-foreground">{task.cancel_requested && !finished ? t('uploads.cancelling') : stepText(task)}</span>
           ) : (
             !finished && <span className="text-xs text-muted-foreground">{stageLabel(task.stage)}</span>
           )}

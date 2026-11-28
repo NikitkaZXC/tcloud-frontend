@@ -160,7 +160,8 @@ body)`, the owner in `X-Tcloud-User`. "Reset to defaults" sends a `DELETE` after
 Groups:
 
 - **Uploads**: how to send, encryption, name conflicts, priority, unscannable files; for root, previews of encrypted
-  files for everyone (`uploads.previews`) and the maximum file size `uploads.max_file_size` in MiB with a "Save"
+  files for everyone (`uploads.previews`), antivirus scanning for everyone (`uploads.antivirus`, off = every upload is
+  accepted unscanned with the warning `scan_skipped`, the upload dialogs hide "Skip antivirus scan") and the maximum file size `uploads.max_file_size` in MiB with a "Save"
   button (0 or empty means no limit; larger files get `413 too_large` with the limit).
 - **Archives**: format, priority. **Telegram**: `telegram.chat_folder` puts storage channels into a "TCloud" chat folder
   (turning it off deletes the folder, the channels stay). **Extras** (`fx_*`), **Webhooks**.

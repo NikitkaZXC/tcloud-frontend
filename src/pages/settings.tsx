@@ -327,6 +327,14 @@ export function SettingsPage() {
               onChange={(previews) => updateSettings({ uploads: { previews } }).then(() => queryClient.invalidateQueries({ queryKey: ['account'] }), (error) => toast.error(settingsError(error)))}
             />
           )}
+          {me?.role === 'root' && (
+            <Toggle
+              label={t('settings.antivirus')}
+              hint={t('settings.antivirusHint')}
+              checked={uploads.antivirus}
+              onChange={(antivirus) => updateSettings({ uploads: { antivirus } }).then(() => queryClient.invalidateQueries({ queryKey: ['account'] }), (error) => toast.error(settingsError(error)))}
+            />
+          )}
           {me?.role === 'root' && <MaxFileSize value={uploads.max_file_size} />}
         </div>
       </Section>

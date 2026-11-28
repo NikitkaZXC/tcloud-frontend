@@ -221,6 +221,7 @@ export interface Account {
   channels_used: number | null
   channels_limit: number | null
   previews_enabled: boolean
+  antivirus_enabled: boolean
 }
 
 export interface WebhookSecret {
@@ -256,6 +257,7 @@ export interface UploadOptions {
   on_conflict: OnConflict
   priority: Priority
   allow_unscannable: boolean
+  skip_scan: boolean
   encrypt: boolean
 }
 

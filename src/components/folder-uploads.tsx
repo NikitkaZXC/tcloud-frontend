@@ -17,7 +17,7 @@ import { useReads } from '@/lib/reads'
 import { forgetTask, stageLabel, statusLabel, taskFraction, useTrackedTasks } from '@/lib/tasks'
 import type { Task } from '@/lib/types'
 import { cancelSending, discardSession, resumeUpload, sameFile, sendTracked, startSending, type StoredSession, usePausedSessions, useSending } from '@/lib/upload'
-import { canCancel, isMeasured, phaseLabel, stepFraction, stepLabel, taskPhases, taskTrail, trail } from '@/lib/steps'
+import { canCancel, isMeasured, phaseLabel, stepFraction, stepLabel, stepText, taskPhases, taskTrail, trail } from '@/lib/steps'
 import { t } from '@/lib/i18n'
 
 type Trail = ReturnType<typeof trail>
@@ -117,7 +117,7 @@ function speedText(speed: number | null, eta: number | null): string | undefined
 function taskLabel(task: Task): string {
   if (task.status === 'cancelled') return t('uploads.cancelled')
   if (task.cancel_requested) return t('uploads.cancelling')
-  if (task.step) return task.status === 'queued' && task.queue_position != null ? `${stepLabel(task.step)} · ${task.queue_position}` : stepLabel(task.step)
+  if (task.step) return task.status === 'queued' && task.queue_position != null ? `${stepLabel(task.step)} · ${task.queue_position}` : stepText(task)
   if (task.status === 'queued') return task.queue_position != null ? t('uploads.queuedAt', { n: task.queue_position }) : statusLabel('queued')
   if (task.status === 'running') return stageLabel(task.stage)
   return statusLabel(task.status)

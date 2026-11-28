@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { setLang } from './i18n'
-import { canCancel, hintTask, isMeasured, PHASE_OF, stepFraction, stepLabel, taskPhases, taskTrail, trail } from './steps'
+import { canCancel, hintTask, isMeasured, PHASE_OF, stepFraction, stepLabel, stepText, taskPhases, taskTrail, trail } from './steps'
 import type { Task, TaskStep } from './types'
 
 const task = (patch: Partial<Task>) => ({ id: 'x', status: 'running', step: null, step_progress: null, archive: null, source: null, cancel_requested: false, ...patch }) as Task
@@ -42,6 +42,9 @@ describe('task steps', () => {
     expect(stepFraction(task({ step_progress: 1.2 }))).toBe(1)
     expect(stepFraction(task({ step_progress: null }))).toBeNull()
     expect(stepFraction(task({ step_progress: 0.4, status: 'cancelled' }))).toBeNull()
+    expect(stepText(task({ step: 'scanning', step_progress: 0.427 }))).toBe('Проверка антивирусом 42%')
+    expect(stepText(task({ step: 'scanning', step_progress: null }))).toBe('Проверка антивирусом')
+    expect(stepText(task({ step: 'sending', step_progress: 0.5 }))).toBe(stepLabel('sending'))
   })
 
   it('allows one cancel request for an unfinished task', () => {
