@@ -61,6 +61,17 @@ describe('user page by role', () => {
     await waitFor(() => expect(urls()).toContain('/api/users/u2/api-keys'))
     expect(urls().includes('/api/uploads/sessions')).toBe(shown)
   })
+
+  it.each([
+    ['admin', false],
+    ['root', true],
+  ] as const)('%s sees the user sessions: %s', async (viewer, shown) => {
+    const urls = serve({ u2: target('user') })
+    renderApp(<UserPage />, { client: client(viewer), path: '/users/u2', route: '/users/:id' })
+    await screen.findByText('bob')
+    await waitFor(() => expect(urls()).toContain('/api/users/u2/api-keys'))
+    expect(urls().includes('/api/users/u2/sessions')).toBe(shown)
+  })
 })
 
 describe('account page by role', () => {

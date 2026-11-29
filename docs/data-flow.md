@@ -29,7 +29,8 @@ Every request goes through `api.*` (`src/lib/api.ts`). The `QueryClient` default
 | `['grants', userId]` | `GET /users/{id}/grants` | `pages/user.tsx` | |
 | `['api-keys', userId]` | `GET /users/{id}/api-keys` | `components/api-keys.tsx` | |
 | `['upload-sessions', userId]` | `GET /uploads/sessions?user_id=` | `pages/user.tsx` | the "Unfinished uploads" card (root sees anyone, admin the `user` role), the cross sends `DELETE /uploads/sessions/{id}` |
-| `['sessions']` | `GET /auth/sessions` | `pages/account.tsx` | |
+| `['sessions']` | `GET /auth/sessions` | `pages/account.tsx` | `components/sessions.tsx` |
+| `['user-sessions', userId]` | `GET /users/{id}/sessions` | `pages/user.tsx` | root only, `components/sessions.tsx` |
 
 ## Mutations and invalidation
 
@@ -61,7 +62,8 @@ flowchart LR
     end
     subgraph acc["Account and Telegram"]
         pwd["POST /auth/password"]
-        sess["DELETE /auth/sessions/{id}"]
+        sess["DELETE /auth/sessions(/{id})"]
+        userSess["DELETE /users/{id}/sessions/{id}"]
         tgStep["Telegram session sign-in/out<br/>useRefreshTelegram"]
         dev["DELETE /telegram/sessions/{id}"]
     end
@@ -83,6 +85,7 @@ flowchart LR
     pwd --> kSessions["sessions"]
     pwd --> kKeys
     sess --> kSessions
+    userSess --> kUserSess["user-sessions, id"]
     tgStep --> kTelegram["telegram"]
     tgStep --> kHealth["health"]
     dev --> kDevices["telegram-devices"]

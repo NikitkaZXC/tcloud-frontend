@@ -36,6 +36,14 @@ sends `retry_after` (s): a countdown, and the button stays disabled until it end
 On `/account` the password change form is hidden for root: root's password comes from the backend's `ROOT_PASSWORD`
 (`POST /api/auth/password` answers root with an error).
 
+Sessions (`components/sessions.tsx`, `SessionsCard`): each row shows the user agent as "browser · system"
+(`deviceName` in `lib/devices.ts`, regexes, no dependency; a non-browser keeps its tool name, the raw string is the
+tooltip), IP, signed in, last active and a "This device" badge, with "End" per session. On `/account`: "End all
+others" (confirmation, `DELETE /api/auth/sessions` → `{revoked}`, toast with the count) and "Everywhere"
+(`POST /api/auth/logout/all`). Root sees the same card on `/users/:id` (`GET /api/users/{id}/sessions`, "End" =
+`DELETE /api/users/{id}/sessions/{session_id}`). Session ids change on every refresh, so the list is never cached
+(`staleTime` 0) and is refetched after every "End", also when it fails (a stale id answers `404`).
+
 ## Telegram sign-in
 
 `/telegram` (root): a "1 / 3 → 2 / 3 → 3 / 3" wizard over the `api`, `upload`, `download` sessions (the backend needs

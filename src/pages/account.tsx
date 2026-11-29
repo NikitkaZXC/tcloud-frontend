@@ -1,10 +1,11 @@
-import { useQuery } from '@tanstack/react-query'
-import { LogOutIcon } from 'lucide-react'
+import { LogOutIcon, XIcon } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
+import { toast } from 'sonner'
 import { PageTitle } from '@/components/fx'
 import { ApiKeys } from '@/components/api-keys'
 import { Confirm } from '@/components/confirm'
 import { GrantList } from '@/components/grants'
+import { SessionsCard } from '@/components/sessions'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -12,8 +13,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useAction } from '@/hooks/use-action'
 import { isAdmin, logout, useMe, useSignedOut } from '@/hooks/use-me'
-import { api, errorMessage } from '@/lib/api'
-import { formatShortDate } from '@/lib/format'
+import { api } from '@/lib/api'
 import type { UserSession } from '@/lib/types'
 import { t } from '@/lib/i18n'
 
@@ -89,52 +89,36 @@ function PasswordCard() {
 
 function Sessions() {
   const signedOut = useSignedOut()
-  const sessions = useQuery({ queryKey: ['sessions'], queryFn: () => api.get<UserSession[]>('/auth/sessions') })
-  const revoke = useAction((session: UserSession) => {
-    const end = () => api.del(`/auth/sessions/${session.id}`)
-    return session.is_current ? logout(end) : end()
-  }, {
+  const end = (session: UserSession) => {
+    const send = () => api.del(`/auth/sessions/${session.id}`)
+    return session.is_current ? logout(send) : send()
+  }
+  const endOthers = useAction(() => api.del<{ revoked: number }>('/auth/sessions'), {
     invalidate: [['sessions']],
+    onSuccess: (result) => toast.success(t('account.endedOthers', { n: result.revoked })),
   })
   const logoutAll = useAction(() => logout(() => api.post('/auth/logout/all')), { onSuccess: signedOut })
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
-        <CardTitle>{t('account.sessions')}</CardTitle>
-        <Confirm title={t('account.logoutAllQ')} action={t('nav.logout')} onConfirm={() => logoutAll.mutate()}>
-          <Button variant="outline" size="sm">
-            <LogOutIcon /> {t('account.everywhere')}
-          </Button>
-        </Confirm>
-      </CardHeader>
-      <CardContent>
-        {sessions.error && <p className="text-sm text-destructive">{errorMessage(sessions.error)}</p>}
-        <ul className="grid divide-y">
-          {sessions.data?.map((session) => (
-            <li key={session.id} className="flex items-center gap-2 py-2 text-sm">
-              <div className="min-w-0 flex-1">
-                <p className="flex items-center gap-2">
-                  <span className="truncate" title={session.user_agent ?? undefined}>{session.user_agent ?? t('account.unknown')}</span>
-                  {session.is_current && <Badge>{t('account.currentSession')}</Badge>}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {session.ip_address ?? '—'} · {t('account.signedIn', { date: formatShortDate(session.signed_in_at) })} · {t('account.active', { date: formatShortDate(session.last_active_at) })}
-                </p>
-              </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() =>
-                  revoke.mutate(session, { onSuccess: () => session.is_current && signedOut() })
-                }
-              >
-                {t('account.end')}
-              </Button>
-            </li>
-          ))}
-        </ul>
-      </CardContent>
-    </Card>
+    <SessionsCard
+      queryKey={['sessions']}
+      url="/auth/sessions"
+      end={end}
+      onEnded={(session) => session.is_current && signedOut()}
+      actions={
+        <>
+          <Confirm title={t('account.endOthersQ')} description={t('account.endOthersHint')} action={t('account.end')} onConfirm={() => endOthers.mutate()}>
+            <Button variant="outline" size="sm" disabled={endOthers.isPending}>
+              <XIcon /> {t('account.endOthers')}
+            </Button>
+          </Confirm>
+          <Confirm title={t('account.logoutAllQ')} action={t('nav.logout')} onConfirm={() => logoutAll.mutate()}>
+            <Button variant="outline" size="sm">
+              <LogOutIcon /> {t('account.everywhere')}
+            </Button>
+          </Confirm>
+        </>
+      }
+    />
   )
 }

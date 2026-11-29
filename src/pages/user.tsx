@@ -1,11 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeftIcon, Trash2Icon, XIcon } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
+import { toast } from 'sonner'
 import { Link, useNavigate, useParams } from 'react-router'
 import { PageTitle, PixelToggle } from '@/components/fx'
 import { ApiKeys } from '@/components/api-keys'
 import { Confirm } from '@/components/confirm'
 import { GrantList } from '@/components/grants'
+import { SessionsCard } from '@/components/sessions'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -109,6 +111,9 @@ export function UserPage() {
         {u.role === 'user' && <Grants userId={id} />}
         <ApiKeys userId={id} />
         {managed && (me?.role === 'root' || u.role === 'user') && <UploadSessions userId={id} />}
+        {me?.role === 'root' && (
+          <SessionsCard queryKey={['user-sessions', id]} url={`/users/${id}/sessions`} end={(session) => api.del(`/users/${id}/sessions/${session.id}`)} onEnded={() => toast.success(t('user.sessionEnded'))} />
+        )}
       </div>
     </div>
   )
