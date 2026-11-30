@@ -50,7 +50,8 @@ others" (confirmation, `DELETE /api/auth/sessions` → `{revoked}`, toast with t
 three separate sign-ins, `tcloud-backend/docs/flows/auth.md`). State comes from `GET /api/telegram`; authorized steps
 are marked and skipped, and the next step starts on its own (`nextSession`/`activeSession`). A step offers a QR code
 (requested at once, `POST /api/telegram/{session}/qr`, and again when `expires_at` passes or sign-in fails with
-`login_expired`, see `qrExpired`) or a code by phone number (`/code`, `/sign-in`), then the 2FA password (`/password`)
+`login_expired`, see `qrExpired`; every automatic request first refetches `GET /api/telegram` and is dropped when
+the session is already authorized or at `password`, so a QR scanned just before expiry keeps its 2FA step) or a code by phone number (`/code`, `/sign-in`), then the 2FA password (`/password`)
 if needed. `flood_wait` shows a countdown by `retry_after`. Signing a session out is in the step row; below are the
 devices and the system health rack.
 

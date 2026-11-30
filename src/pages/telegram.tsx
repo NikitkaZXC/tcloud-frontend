@@ -142,6 +142,7 @@ function StepRow({ state, index, total, active, onPick }: { state: TelegramSessi
 
 function LoginStep({ state, updatedAt, index, total }: { state: TelegramSessionState; updatedAt: number; index: number; total: number }) {
   const name = state.session
+  const queryClient = useQueryClient()
   const refresh = useRefreshTelegram()
   const step = state.login?.step
   const [mode, setMode] = useState<'qr' | 'phone'>(step === 'code' ? 'phone' : 'qr')
@@ -190,13 +191,15 @@ function LoginStep({ state, updatedAt, index, total }: { state: TelegramSessionS
   useEffect(() => {
     if (!auto || requesting.current) return
     requesting.current = true
-    startQr.mutate(undefined, {
-      onError: () => setStopped(true),
-      onSettled: () => {
-        requesting.current = false
-      },
+    const release = () => {
+      requesting.current = false
+    }
+    queryClient.refetchQueries({ queryKey: ['telegram'] }).then(() => {
+      const fresh = queryClient.getQueryData<{ sessions: TelegramSessionState[] }>(['telegram'])?.sessions.find((s) => s.session === name)
+      if (fresh?.authorized || fresh?.login?.step === 'password') return release()
+      startQr.mutate(undefined, { onError: () => setStopped(true), onSettled: release })
     })
-  }, [auto, startQr])
+  }, [auto, startQr, queryClient, name])
 
   const submit = (fn: () => void) => (event: FormEvent) => {
     event.preventDefault()
