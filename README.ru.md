@@ -45,16 +45,18 @@ flowchart LR
 
 ## Быстрый старт
 
-Нужны Node 26 (как в CI и `Dockerfile`) и запущенный бэкенд. Своего `.env` нет.
+Нужны только Docker и запущенный бэкенд: разработка идёт в контейнере `node:26-alpine` (`docker-compose.dev.yml`, исходники смонтированы, `node_modules` в именованном томе, `npm ci` при старте, если `package-lock.json` изменился). Своего `.env` нет.
 
 ```bash
 (cd ../tcloud-backend && make dev-up-all)   # API на 127.0.0.1:8000
-npm install
-npm run dev        # http://localhost:5173, /api → http://127.0.0.1:8000 (API_URL=... чтобы сменить)
-npm test           # vitest
-npm run test:cov   # vitest + покрытие (coverage/)
-npm run build      # tsc + сборка в dist/
-npm run lint       # oxlint
+make dev           # http://localhost:5173 с HMR, /api → host.docker.internal:8000 (API_URL=... чтобы сменить)
+make dev-logs      # логи Vite
+make dev-down      # остановить
+make lint          # oxlint
+make test          # vitest (2 воркера)
+make build         # tsc + сборка в dist/
+make install       # npm ci в том
+make npm ARGS="run test:cov"   # любая команда npm в том же контейнере
 
 docker build -t tcloud-frontend .
 docker run -p 8080:80 -e API_UPSTREAM=http://app:8000 tcloud-frontend

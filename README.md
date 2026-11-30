@@ -50,16 +50,18 @@ Full API: [tcloud-backend docs](https://github.com/NikitkaZXC/tcloud-backend/tre
 
 ## Quick start
 
-Requires Node 26 (same as CI and the `Dockerfile`) and a running backend. There is no `.env` of its own.
+Requires only Docker and a running backend: development runs in a `node:26-alpine` container (`docker-compose.dev.yml`, sources bind-mounted, `node_modules` in a named volume, installed by `npm ci` on start whenever `package-lock.json` changed). There is no `.env` of its own.
 
 ```bash
 (cd ../tcloud-backend && make dev-up-all)   # API on 127.0.0.1:8000
-npm install
-npm run dev        # http://localhost:5173, /api → http://127.0.0.1:8000 (set API_URL=... to change)
-npm test           # vitest
-npm run test:cov   # vitest + coverage (coverage/)
-npm run build      # tsc + build into dist/
-npm run lint       # oxlint
+make dev           # http://localhost:5173 with HMR, /api → host.docker.internal:8000 (API_URL=... to change)
+make dev-logs      # follow Vite logs
+make dev-down      # stop
+make lint          # oxlint
+make test          # vitest (2 workers)
+make build         # tsc + build into dist/
+make install       # npm ci into the volume
+make npm ARGS="run test:cov"   # any npm command in the same container
 
 docker build -t tcloud-frontend .
 docker run -p 8080:80 -e API_UPSTREAM=http://app:8000 tcloud-frontend

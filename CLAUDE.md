@@ -8,12 +8,15 @@ Web UI for `../tcloud-backend` (FastAPI, Telegram-backed file storage). Vite + R
 
 ## Commands
 
+Nothing but Docker on the host: every npm command runs in the `dev` service of `docker-compose.dev.yml` (`node:26-alpine`, sources bind-mounted, `node_modules` in a named volume, `npm ci` on start when `package-lock.json` differs from `node_modules/.lock`).
+
 ```bash
-npm run dev     # :5173, proxies /api to API_URL or http://127.0.0.1:8000
-npm test        # vitest (src/**/*.test.ts, component tests *.test.tsx with jsdom + Testing Library)
-npm run test:cov  # with v8 coverage (coverage/)
-npm run build   # tsc -b && vite build
-npm run lint    # oxlint
+make dev / dev-logs / dev-down   # Vite on 127.0.0.1:5173, HMR, /api → API_URL (container default http://host.docker.internal:8000, host default http://127.0.0.1:8000)
+make test       # vitest --maxWorkers=2 (more workers time out in the 4 GB Docker VM next to the backend); src/**/*.test.ts, component tests *.test.tsx with jsdom + Testing Library
+make lint       # oxlint
+make build      # tsc -b && vite build
+make install    # npm ci
+make npm ARGS="run test:cov"   # any npm command (test:cov = v8 coverage into coverage/)
 docker build -t tcloud-frontend .   # nginx, API_UPSTREAM env
 make up / update / down / logs / build-local   # server: docker-compose.prod.yml, GHCR image, no build
 ```
