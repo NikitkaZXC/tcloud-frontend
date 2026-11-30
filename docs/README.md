@@ -23,22 +23,27 @@ default network of the backend compose project `tcloud`), `API_UPSTREAM` (defaul
   `tcloud-edge` (subnet `172.31.250.0/24`), created by this compose; `tcloud-nginx` joins it as external and proxies
   to `http://tcloud-frontend:80`.
 - `restart: unless-stopped`, json-file logs (10 MB × 3), healthcheck `wget` of `/`.
-- `Makefile`: `up` (`pull` + `up -d`), `update` (same; recreates the container when the image changed), `down`,
+- `Makefile` (`make help`): `up` (`pull` + `up -d`), `update` (same; recreates the container when the image changed), `down`,
   `logs`, `build-local` (builds the `Dockerfile` as tag `local` and runs it with `FRONTEND_VERSION=local`).
 - The GHCR package must be public, or the server needs `docker login ghcr.io`.
 
 ## Development
 
-- CI (`.github/workflows/ci.yml`) on push to `main` and on pull requests (a new run cancels the previous one): `npm ci`,
-  `npm run lint`, `npm test`, `npm run build` on Node 26 (same as the `Dockerfile`; bump both together).
+- CI (`.github/workflows/ci.yml`) on push to `main` and on pull requests (a new run cancels the previous one,
+  read-only token): `npm ci`, `npm audit --omit=dev --audit-level=high`, `npm run lint`, `npm test`, `npm run build` on
+  Node 26 (same as the `Dockerfile` and `docker-compose.dev.yml`; bump them together). Locally: `make lint`, `make test`,
+  `make build`.
+- Every action is pinned by full commit SHA with the version in a comment (`@<sha> # vX.Y.Z`); Dependabot keeps both
+  current. Look up a SHA with `git ls-remote https://github.com/<owner>/<repo> refs/tags/<tag>`.
 - Release (`.github/workflows/release-please.yml`, release-please, `release-type: node`): every push to `main` updates
   a release PR built from Conventional Commits (`feat:` = minor, `fix:` = patch, `!` = major) that bumps `package.json`,
   `package-lock.json`, `.release-please-manifest.json` and `CHANGELOG.md`. Merging it tags `vX.Y.Z`, creates the GitHub
-  release and, in the same run, builds the `Dockerfile` and pushes `ghcr.io/nikitkazxc/tcloud-frontend:{X.Y.Z,X.Y,latest}`
-  (a tag pushed with `GITHUB_TOKEN` triggers no other workflow, so there is no separate tag workflow; a failed image
-  push is retried with "Re-run failed jobs").
-- Dependabot (`.github/dependabot.yml`) updates npm, the `Dockerfile` base images and GitHub Actions once a month: all
-  updates of an ecosystem in one PR, at most 2 open PRs per ecosystem.
+  release and calls `.github/workflows/release.yml` in the same run, which builds the `Dockerfile` and pushes
+  `ghcr.io/nikitkazxc/tcloud-frontend:{X.Y.Z,X.Y,latest}` with OCI labels. `release.yml` also runs on a pushed `v*.*.*`
+  tag (a tag made by `GITHUB_TOKEN` triggers nothing, hence the call). Never bump the version or edit released
+  `CHANGELOG.md` entries by hand.
+- Dependabot (`.github/dependabot.yml`) updates npm, the `Dockerfile` base images, compose images (the dev `node`
+  image) and GitHub Actions once a month, each ecosystem in one grouped PR, `open-pull-requests-limit: 2`.
 - Tested in Chrome and Safari (WebKit); Firefox has not been tested.
 
 Rule: a code change that alters a flow shown in a diagram updates the document and the diagram in the same commit.

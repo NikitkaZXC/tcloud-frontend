@@ -4,7 +4,7 @@
 [![Release](https://img.shields.io/github/v/release/NikitkaZXC/tcloud-frontend)](https://github.com/NikitkaZXC/tcloud-frontend/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-**English** · [Русский](README.ru.md)
+**English** | [Русский](README.ru.md)
 
 Web UI for [tcloud-backend](https://github.com/NikitkaZXC/tcloud-backend), a file storage built on top of Telegram
 channels. Storages, folders and files; uploads from the device (large files in resumable chunks), whole folders and by
@@ -50,51 +50,44 @@ Full API: [tcloud-backend docs](https://github.com/NikitkaZXC/tcloud-backend/tre
 
 ## Quick start
 
-Requires only Docker and a running backend: development runs in a `node:26-alpine` container (`docker-compose.dev.yml`, sources bind-mounted, `node_modules` in a named volume, installed by `npm ci` on start whenever `package-lock.json` changed). There is no `.env` of its own.
+Development needs only Docker and a running backend: Vite runs in a `node:26-alpine` container
+(`docker-compose.dev.yml`, sources bind-mounted, `node_modules` in a named volume) and needs no `.env`.
 
 ```bash
 (cd ../tcloud-backend && make dev-up-all)   # API on 127.0.0.1:8000
-make dev           # http://localhost:5173 with HMR, /api → host.docker.internal:8000 (API_URL=... to change)
-make dev-logs      # follow Vite logs
-make dev-down      # stop
-make lint          # oxlint
-make test          # vitest (2 workers)
-make build         # tsc + build into dist/
-make install       # npm ci into the volume
-make npm ARGS="run test:cov"   # any npm command in the same container
-
-docker build -t tcloud-frontend .
-docker run -p 8080:80 -e API_UPSTREAM=http://app:8000 tcloud-frontend
+make dev                                    # http://localhost:5173 with HMR, /api → host.docker.internal:8000 (API_URL=... to change)
 ```
 
-Prebuilt image (published by release-please when its release PR is merged, see [docs](docs/README.md)):
+Sign in as a tcloud user (root: `ROOT_LOGIN` / `ROOT_PASSWORD` from the backend `.env`).
+
+On a server nothing is built: `make up` pulls `ghcr.io/nikitkazxc/tcloud-frontend:${FRONTEND_VERSION:-latest}`
+(settings in `.env` from `.env.example`). Start in this order:
 
 ```bash
-docker run -p 8080:80 -e API_UPSTREAM=http://app:8000 ghcr.io/nikitkazxc/tcloud-frontend:latest
+cd tcloud-backend && make up      # 1. API as `app` on tcloud_default
+cd tcloud-frontend && make up     # 2. nginx with the UI, creates tcloud-edge
+cd tcloud-nginx && make up        # 3. HTTPS in front, joins tcloud-edge
 ```
 
-Sign in as a tcloud user (root: `ROOT_LOGIN` / `ROOT_PASSWORD` from the backend `.env`). In production, put HTTPS in
-front of nginx (the cookie is `Secure`).
+## Commands
 
-## Running on a server
-
-No build: `make up` pulls `ghcr.io/nikitkazxc/tcloud-frontend` and starts the `tcloud-frontend` container
-(`docker-compose.prod.yml`, settings in `.env`, see `.env.example`). Start in this order:
-
-```bash
-cd tcloud-backend && make up      # API as `app` on the tcloud_default network
-cd tcloud-frontend && make up     # nginx with the UI, creates the tcloud-edge network
-cd tcloud-nginx && make up        # HTTPS in front, joins tcloud-edge
-```
-
-`make update` pulls a newer image and recreates the container, `make logs`, `make down`; `make build-local` builds the
-image from the `Dockerfile` instead. Details: [docs](docs/README.md#running-on-a-server).
+| Command | What it does |
+|---|---|
+| `make up` | pull the image and start `tcloud-frontend` |
+| `make update` | same as `up`: recreates the container whose image changed |
+| `make down` | stop and remove the container |
+| `make logs` | follow the logs |
+| `make build-local` | build `:local` from the `Dockerfile` and run it |
+| `make dev` / `make dev-logs` / `make dev-down` | Vite with HMR in Docker |
+| `make lint` / `make test` / `make build` | oxlint / vitest (2 workers) / `tsc -b` + `vite build` |
+| `make install` / `make npm ARGS="..."` | `npm ci` into the volume / any npm command in the same container |
+| `make help` | list the commands |
 
 ## Documentation
 
 [docs/](docs/README.md): [architecture, auth, nginx, i18n](docs/architecture.md) ·
 [queries, invalidation, settings](docs/data-flow.md) · [uploads and tasks](docs/uploads-and-tasks.md) ·
-[pages and features](docs/ui.md) · [themes and style](docs/theming.md)
+[pages and features](docs/ui.md) · [themes and style](docs/theming.md) · [server, CI, releases](docs/README.md#running-on-a-server)
 
 ```
 src/lib/ logic and api · src/hooks/ queries · src/components/ UI (ui/ is shadcn) · src/pages/ pages · docker/ nginx

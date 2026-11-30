@@ -7,8 +7,8 @@ updates:
     open-pull-requests-limit: 2
     groups:
       npm:
-        patterns:
-          - "*"
+        patterns: ["*"]
+        update-types: [major, minor, patch]
   - package-ecosystem: docker
     directory: /
     schedule:
@@ -16,8 +16,17 @@ updates:
     open-pull-requests-limit: 2
     groups:
       docker:
-        patterns:
-          - "*"
+        patterns: ["*"]
+        update-types: [major, minor, patch]
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2
+    groups:
+      docker-compose:
+        patterns: ["*"]
+        update-types: [major, minor, patch]
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -25,5 +34,5 @@ updates:
     open-pull-requests-limit: 2
     groups:
       github-actions:
-        patterns:
-          - "*"
+        patterns: ["*"]
+        update-types: [major, minor, patch]

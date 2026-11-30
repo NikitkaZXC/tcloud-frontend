@@ -1,6 +1,10 @@
 # tcloud-frontend
 
-[English](README.md) · **Русский**
+[![CI](https://github.com/NikitkaZXC/tcloud-frontend/actions/workflows/ci.yml/badge.svg)](https://github.com/NikitkaZXC/tcloud-frontend/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/NikitkaZXC/tcloud-frontend)](https://github.com/NikitkaZXC/tcloud-frontend/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+
+[English](README.md) | **Русский**
 
 Веб-интерфейс для [tcloud-backend](https://github.com/NikitkaZXC/tcloud-backend) — файлового хранилища поверх каналов Telegram. Хранилища, папки
 и файлы; загрузки с устройства (большие — частями, с продолжением), папками и по ссылкам, с шифрованием; поиск;
@@ -45,52 +49,47 @@ flowchart LR
 
 ## Быстрый старт
 
-Нужны только Docker и запущенный бэкенд: разработка идёт в контейнере `node:26-alpine` (`docker-compose.dev.yml`, исходники смонтированы, `node_modules` в именованном томе, `npm ci` при старте, если `package-lock.json` изменился). Своего `.env` нет.
+Для разработки нужны только Docker и запущенный бэкенд: Vite работает в контейнере `node:26-alpine`
+(`docker-compose.dev.yml`, исходники смонтированы, `node_modules` в именованном томе), `.env` не нужен.
 
 ```bash
 (cd ../tcloud-backend && make dev-up-all)   # API на 127.0.0.1:8000
-make dev           # http://localhost:5173 с HMR, /api → host.docker.internal:8000 (API_URL=... чтобы сменить)
-make dev-logs      # логи Vite
-make dev-down      # остановить
-make lint          # oxlint
-make test          # vitest (2 воркера)
-make build         # tsc + сборка в dist/
-make install       # npm ci в том
-make npm ARGS="run test:cov"   # любая команда npm в том же контейнере
-
-docker build -t tcloud-frontend .
-docker run -p 8080:80 -e API_UPSTREAM=http://app:8000 tcloud-frontend
+make dev                                    # http://localhost:5173 с HMR, /api → host.docker.internal:8000 (API_URL=... чтобы сменить)
 ```
 
-Готовый образ (публикует release-please после слияния его release PR, см. [docs](docs/README.md)):
+Вход — пользователем tcloud (root: `ROOT_LOGIN` / `ROOT_PASSWORD` из `.env` бэкенда).
+
+На сервере ничего не собирается: `make up` скачивает `ghcr.io/nikitkazxc/tcloud-frontend:${FRONTEND_VERSION:-latest}`
+(настройки в `.env` из `.env.example`). Порядок запуска:
 
 ```bash
-docker run -p 8080:80 -e API_UPSTREAM=http://app:8000 ghcr.io/nikitkazxc/tcloud-frontend:latest
+cd tcloud-backend && make up      # 1. API как `app` в tcloud_default
+cd tcloud-frontend && make up     # 2. nginx с интерфейсом, создаёт tcloud-edge
+cd tcloud-nginx && make up        # 3. HTTPS снаружи, подключается к tcloud-edge
 ```
 
-Вход — пользователем tcloud (root: `ROOT_LOGIN` / `ROOT_PASSWORD` из `../tcloud-backend/.env`). В проде перед nginx
-нужен HTTPS (cookie `Secure`).
+## Команды
 
-## Запуск на сервере
-
-Без сборки: `make up` скачивает `ghcr.io/nikitkazxc/tcloud-frontend` и запускает контейнер `tcloud-frontend`
-(`docker-compose.prod.yml`, настройки в `.env`, см. `.env.example`). Порядок запуска:
-
-```bash
-cd tcloud-backend && make up      # API как `app` в сети tcloud_default
-cd tcloud-frontend && make up     # nginx с интерфейсом, создаёт сеть tcloud-edge
-cd tcloud-nginx && make up        # HTTPS снаружи, подключается к tcloud-edge
-```
-
-`make update` скачивает новый образ и пересоздаёт контейнер, `make logs`, `make down`; `make build-local` вместо
-скачивания собирает образ из `Dockerfile`. Подробнее: [docs](docs/README.md#running-on-a-server).
+| Команда | Что делает |
+|---|---|
+| `make up` | скачать образ и запустить `tcloud-frontend` |
+| `make update` | то же, что `up`: пересоздаёт контейнер с новым образом |
+| `make down` | остановить и удалить контейнер |
+| `make logs` | логи в реальном времени |
+| `make build-local` | собрать `:local` из `Dockerfile` и запустить |
+| `make dev` / `make dev-logs` / `make dev-down` | Vite с HMR в Docker |
+| `make lint` / `make test` / `make build` | oxlint / vitest (2 воркера) / `tsc -b` + `vite build` |
+| `make install` / `make npm ARGS="..."` | `npm ci` в том / любая команда npm в том же контейнере |
+| `make help` | список команд |
 
 ## Документация
 
 [docs/](docs/README.md) (на английском): [архитектура, авторизация, nginx, i18n](docs/architecture.md) ·
 [запросы, инвалидации, настройки](docs/data-flow.md) · [загрузки и задачи](docs/uploads-and-tasks.md) ·
-[страницы и функции](docs/ui.md) · [темы и стиль](docs/theming.md)
+[страницы и функции](docs/ui.md) · [темы и стиль](docs/theming.md) · [сервер, CI, релизы](docs/README.md#running-on-a-server)
 
 ```
 src/lib/ логика и api · src/hooks/ запросы · src/components/ UI (ui/ — shadcn) · src/pages/ страницы · docker/ nginx
 ```
+
+[Changelog](CHANGELOG.md) · [Security](SECURITY.md) · [MIT License](LICENSE)
