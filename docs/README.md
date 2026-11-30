@@ -11,6 +11,22 @@ works, with Mermaid diagrams checked against the code.
 | [ui.md](ui.md) | pages and features: sign-in, Telegram, navigation, search, folder listing, settings, dashboard, read/write lamps, extras |
 | [theming.md](theming.md) | style, themes and presets, `data-theme`/`.light`, tokens, typography, animations, how to add a theme |
 
+## Running on a server
+
+`docker-compose.prod.yml` (project `tcloud-frontend`) runs one service, container `tcloud-frontend`, from
+`ghcr.io/nikitkazxc/tcloud-frontend:${FRONTEND_VERSION:-latest}`; nothing is built on the server. Settings come from
+`.env` (see `.env.example`, all optional): `FRONTEND_VERSION`, `BACKEND_NETWORK` (default `tcloud_default`, the
+default network of the backend compose project `tcloud`), `API_UPSTREAM` (default `http://app:8000`).
+
+- nginx listens on port 80 inside the container; no host port is published.
+- Networks: the external backend network (reaches the API as `app`, so `tcloud-backend` must be up first) and
+  `tcloud-edge` (subnet `172.31.250.0/24`), created by this compose; `tcloud-nginx` joins it as external and proxies
+  to `http://tcloud-frontend:80`.
+- `restart: unless-stopped`, json-file logs (10 MB × 3), healthcheck `wget` of `/`.
+- `Makefile`: `up` (`pull` + `up -d`), `update` (same; recreates the container when the image changed), `down`,
+  `logs`, `build-local` (builds the `Dockerfile` as tag `local` and runs it with `FRONTEND_VERSION=local`).
+- The GHCR package must be public, or the server needs `docker login ghcr.io`.
+
 ## Development
 
 - CI (`.github/workflows/ci.yml`) on push to `main` and on pull requests (a new run cancels the previous one): `npm ci`,

@@ -69,6 +69,20 @@ docker run -p 8080:80 -e API_UPSTREAM=http://app:8000 ghcr.io/nikitkazxc/tcloud-
 Вход — пользователем tcloud (root: `ROOT_LOGIN` / `ROOT_PASSWORD` из `../tcloud-backend/.env`). В проде перед nginx
 нужен HTTPS (cookie `Secure`).
 
+## Запуск на сервере
+
+Без сборки: `make up` скачивает `ghcr.io/nikitkazxc/tcloud-frontend` и запускает контейнер `tcloud-frontend`
+(`docker-compose.prod.yml`, настройки в `.env`, см. `.env.example`). Порядок запуска:
+
+```bash
+cd tcloud-backend && make up      # API как `app` в сети tcloud_default
+cd tcloud-frontend && make up     # nginx с интерфейсом, создаёт сеть tcloud-edge
+cd tcloud-nginx && make up        # HTTPS снаружи, подключается к tcloud-edge
+```
+
+`make update` скачивает новый образ и пересоздаёт контейнер, `make logs`, `make down`; `make build-local` вместо
+скачивания собирает образ из `Dockerfile`. Подробнее: [docs](docs/README.md#running-on-a-server).
+
 ## Документация
 
 [docs/](docs/README.md) (на английском): [архитектура, авторизация, nginx, i18n](docs/architecture.md) ·

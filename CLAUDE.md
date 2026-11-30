@@ -15,7 +15,10 @@ npm run test:cov  # with v8 coverage (coverage/)
 npm run build   # tsc -b && vite build
 npm run lint    # oxlint
 docker build -t tcloud-frontend .   # nginx, API_UPSTREAM env
+make up / update / down / logs / build-local   # server: docker-compose.prod.yml, GHCR image, no build
 ```
+
+Server run (`docker-compose.prod.yml`, `.env.example`, details in `docs/README.md`): container `tcloud-frontend`, port 80 inside, no host ports; networks: external `${BACKEND_NETWORK:-tcloud_default}` (API as `app`) and `tcloud-edge` (`172.31.250.0/24`), created here and joined by `tcloud-nginx` as external. Start order: backend, frontend, nginx.
 
 CI: `.github/workflows/ci.yml` (push to `main` + PR, concurrency cancels older runs: `npm ci`, `npm audit --omit=dev --audit-level=high`, lint, test, build on Node 26, same as `Dockerfile`; bump both together). Dependabot: `.github/dependabot.yml` (monthly npm, docker, github-actions; each ecosystem in one grouped PR, `open-pull-requests-limit: 2`). Release: release-please (`.github/workflows/release-please.yml`, `release-please-config.json`, `.release-please-manifest.json`, `release-type: node`): pushes to `main` keep a release PR (version from Conventional Commits, `package.json`/lock/manifest bump, `CHANGELOG.md` entry); merging it tags `vX.Y.Z`, creates the GitHub release and the `image` job in the same run pushes `ghcr.io/nikitkazxc/tcloud-frontend:{X.Y.Z,X.Y,latest}` with OCI labels (no tag-triggered workflow: tags made with `GITHUB_TOKEN` trigger nothing). Never bump the version or edit released `CHANGELOG.md` entries by hand; commit prefixes drive the release. License MIT (`LICENSE`), security policy `SECURITY.md`.
 
