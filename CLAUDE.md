@@ -6,6 +6,10 @@ This file provides guidance to Claude Code when working with code in this reposi
 
 Web UI for `../tcloud-backend` (FastAPI, Telegram-backed file storage). Vite + React 19 + TS, Tailwind v4 + shadcn/ui (`src/components/ui`, add with `npx shadcn@latest add <name>`), TanStack Query, react-router. UI text is Russian and English (`lib/i18n.ts`). Overview in `README.md`; how it works, with Mermaid diagrams, in `docs/` (`architecture.md`, `data-flow.md`, `uploads-and-tasks.md`, `ui.md`, `theming.md`).
 
+## Navigation
+
+`graphify-out/` is a local, uncommitted code graph (AST only, no LLM). Before writing any code: if `graphify-out/graph.json` is missing, build it first (`graphify extract . --code-only && graphify cluster-only . --no-label`); only then orient via `graphify-out/GRAPH_REPORT.md` and `graphify query "<question>"`, `graphify explain "<Node>"`, `graphify path "A" "B"`, then grep/Read for details. After code changes refresh it locally with `graphify update .` (`--force` after deletions). Never commit `graphify-out/`.
+
 ## Commands
 
 Nothing but Docker on the host: every npm command runs in the `dev` service of `docker-compose.dev.yml` (`node:26-alpine`, sources bind-mounted, `node_modules` in a named volume, `npm ci` on start when `package-lock.json` differs from `node_modules/.lock`).
