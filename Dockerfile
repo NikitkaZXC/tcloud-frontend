@@ -5,7 +5,7 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
-FROM nginx:1.29-alpine
+FROM nginx:1.31-alpine
 LABEL org.opencontainers.image.source=https://github.com/NikitkaZXC/tcloud-frontend
 LABEL org.opencontainers.image.licenses=MIT
 ENV API_UPSTREAM=http://app:8000
