@@ -33,8 +33,8 @@ default network of the backend compose project `tcloud`), `API_UPSTREAM` (defaul
   read-only token): `npm ci`, `npm audit --omit=dev --audit-level=high`, `npm run lint`, `npm test`, `npm run build` on
   Node 26 (same as the `Dockerfile` and `docker-compose.dev.yml`; bump them together). Locally: `make lint`, `make test`,
   `make build`.
-- Every action is pinned by full commit SHA with the version in a comment (`@<sha> # vX.Y.Z`); Dependabot keeps both
-  current. Look up a SHA with `git ls-remote https://github.com/<owner>/<repo> refs/tags/<tag>`.
+- Every action is pinned by full commit SHA with the version in a comment (`@<sha> # vX.Y.Z`); update both
+  together. Look up a SHA with `git ls-remote https://github.com/<owner>/<repo> refs/tags/<tag>`.
 - Release (`.github/workflows/release-please.yml`, release-please, `release-type: node`): every push to `main` updates
   a release PR built from Conventional Commits (every release bumps only the patch, `versioning: always-bump-patch`;
   for a minor/major put `Release-As: X.Y.Z` in a commit body) that bumps `package.json`,
@@ -43,8 +43,6 @@ default network of the backend compose project `tcloud`), `API_UPSTREAM` (defaul
   `ghcr.io/nikitkazxc/tcloud-frontend:{X.Y.Z,X.Y,latest}` with OCI labels. `release.yml` also runs on a pushed `v*.*.*`
   tag (a tag made by `GITHUB_TOKEN` triggers nothing, hence the call). Never bump the version or edit released
   `CHANGELOG.md` entries by hand.
-- Dependabot (`.github/dependabot.yml`) updates npm, the `Dockerfile` base images, compose images (the dev `node`
-  image) and GitHub Actions once a month, each ecosystem in one grouped PR, `open-pull-requests-limit: 2`.
 - Tested in Chrome and Safari (WebKit); Firefox has not been tested.
 
 Rule: a code change that alters a flow shown in a diagram updates the document and the diagram in the same commit.
