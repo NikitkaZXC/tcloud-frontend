@@ -68,7 +68,8 @@ export function queryRetry(count: number, error: unknown): boolean {
 
 export const queryRetryDelay = (count: number, error: unknown) => (retryAfter(error) ?? Math.min(2 ** count, 30)) * 1000
 
-const NO_REFRESH = new Set(['/auth/signin', '/auth/refresh', '/auth/logout'])
+const NO_REFRESH = new Set(['/auth/signin', '/auth/refresh', '/auth/logout', '/auth/register', '/auth/register/challenge'])
+const NO_RATE_TOAST = new Set(['/auth/signin', '/auth/register', '/auth/register/challenge'])
 
 let refreshing: Promise<boolean> | null = null
 
@@ -114,7 +115,7 @@ export async function request<T = void>(
   if (!response.ok) {
     const error = await toError(response)
     const wait = retryAfter(error)
-    if (wait != null && url !== '/auth/signin') notifyRateLimit(wait)
+    if (wait != null && !NO_RATE_TOAST.has(url)) notifyRateLimit(wait)
     throw error
   }
   if (response.status === 204) return undefined as T
@@ -135,7 +136,7 @@ function invalidField(body: ApiErrorBody): string | null {
   return field ? t('error.invalidField', { field, message: String(detail?.msg ?? body.message) }) : null
 }
 
-const COUNT_LIMITS = new Set(['send_quota_exceeded', 'too_many_upload_sessions', 'too_many_items'])
+const COUNT_LIMITS = new Set(['send_quota_exceeded', 'too_many_upload_sessions', 'too_many_items', 'storage_limit'])
 
 function errorParams(body: ApiErrorBody): Record<string, string> {
   const params: Record<string, string> = {}

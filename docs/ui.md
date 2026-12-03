@@ -29,9 +29,36 @@ What the user sees and where it is in the code. For the mechanics of queries and
 `/login` (`pages/login.tsx`): autofocus on the login (`maxLength` 64, like the backend), show/hide password, a Caps Lock
 warning, the button is disabled during the request. `POST /api/auth/signin` errors are translated by `code`
 (`describeError` in `src/lib/auth.ts`): `invalid_credentials`, `account_locked` (after `JWT_MAX_FAILED_LOGINS` wrong
-passwords), `rate_limited` (attempt limit per IP), `user_blocked`. For `account_locked`/`rate_limited` the backend
+passwords), `rate_limited` (attempt limit per IP), `user_blocked`, `user_pending` (a self-registered account with the
+right password that an admin has not approved yet: "waiting for administrator approval", no cookies). Logins are
+case-insensitive on the backend. A «Sign up» link leads to `/register`. For `account_locked`/`rate_limited` the backend
 sends `retry_after` (s): a countdown, and the button stays disabled until it ends. The sign-in and refresh flow is in
 [architecture.md](architecture.md#auth-and-session-refresh).
+
+## Registration
+
+`/register` (`pages/register.tsx`, lazy, outside `Layout`, same card as sign-in: `AuthShell`, `PasswordInput`,
+`AuthError`, `AuthSwitch` from `pages/login.tsx`). Client checks mirror the backend: login `[A-Za-z0-9_.-]{3,64}`
+(`pattern`, hint under the field), password 8–256. Submit runs `register` (`lib/auth.ts`):
+
+```mermaid
+flowchart TD
+    submit["submit"] --> ch["GET /api/auth/register/challenge<br/>{challenge, difficulty, expires_at}"]
+    ch --> solve["solveInWorker (lib/pow.ts)<br/>Web Worker: SHA-256(challenge:n), n = 0,1,2… in batches of 2048<br/>until difficulty leading zero bits"]
+    solve --> exp{"expired and first try?"}
+    exp -- yes --> ch
+    exp -- no --> post["POST /api/auth/register<br/>{login, password, challenge, solution}"]
+    post -- 202 --> done["«Awaiting approval» panel"]
+    post -- "pow_invalid / pow_expired / pow_reused, first try" --> ch
+    post -- other error --> err["inline error (+ countdown on 429)"]
+```
+
+The challenge is opaque; the solution is a decimal counter. The button shows a busy lamp and «Checking…» while the
+worker runs (~131k hashes at the default difficulty 17); leaving the page aborts it (`AbortController`, the worker is
+terminated). Without `Worker` (tests) the same `solve` runs on the main thread. `crypto.subtle` needs a secure
+context (HTTPS or localhost). Errors are inline, never toasts: `login_taken`, `registration_closed` (503, too many
+pending requests), `registration_throttled` and `rate_limited` (429 with a countdown), `validation_error`,
+`pow_*` after the one automatic retry.
 
 On `/account` the password change form is hidden for root: root's password comes from the backend's `ROOT_PASSWORD`
 (`POST /api/auth/password` answers root with an error).

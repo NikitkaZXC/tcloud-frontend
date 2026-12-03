@@ -1,12 +1,14 @@
-import { ApiError, errorMessage } from './api'
+import { api, ApiError, errorMessage } from './api'
 import { DICTIONARIES, type Key, t } from './i18n'
-import type { ApiErrorBody, TelegramLogin, TelegramSessionName, TelegramSessionState } from './types'
+import { solveInWorker } from './pow'
+import type { ApiErrorBody, RegisterChallenge, TelegramLogin, TelegramSessionName, TelegramSessionState } from './types'
 
 const MESSAGES: Record<string, Key> = {
   invalid_credentials: 'auth.invalidCredentials',
   account_locked: 'auth.accountLocked',
   rate_limited: 'auth.rateLimited',
   user_blocked: 'auth.userBlocked',
+  user_pending: 'auth.userPending',
   validation_error: 'auth.validation',
   invalid_phone: 'auth.invalidPhone',
   invalid_code: 'auth.invalidCode',
@@ -56,4 +58,20 @@ export function qrExpired(login: TelegramLogin | null, expiresAt: string | null,
   if (login.step !== 'qr') return false
   const deadline = expiresAt ?? login.expires_at
   return !deadline || Date.parse(deadline) <= now
+}
+
+const POW_CODES = new Set(['pow_invalid', 'pow_expired', 'pow_reused'])
+
+export async function register(login: string, password: string, signal: AbortSignal): Promise<void> {
+  for (let attempt = 0; ; attempt++) {
+    const { challenge, difficulty, expires_at } = await api.get<RegisterChallenge>('/auth/register/challenge')
+    const solution = await solveInWorker(challenge, difficulty, signal)
+    signal.throwIfAborted()
+    if (attempt === 0 && Date.parse(expires_at) <= Date.now()) continue
+    try {
+      return await api.post('/auth/register', { login, password, challenge, solution })
+    } catch (error) {
+      if (attempt > 0 || !(error instanceof ApiError && POW_CODES.has(error.code))) throw error
+    }
+  }
 }

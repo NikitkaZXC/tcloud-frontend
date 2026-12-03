@@ -27,12 +27,13 @@ flowchart LR
 
 ## Main endpoints
 
-Pages (`src/App.tsx`): `/login`, `/dashboard`, `/files` (storages; `?path=` is a folder), `/search`, `/tasks`,
+Pages (`src/App.tsx`): `/login`, `/register`, `/dashboard`, `/files` (storages; `?path=` is a folder), `/search`, `/tasks`,
 `/account`, `/settings`, `/users`, `/users/:id` (admin), `/telegram` (root).
 
 | Backend endpoint (`/api…`) | Purpose |
 |---|---|
 | `POST /auth/signin`, `/auth/refresh`, `/auth/logout` | sign in, refresh the cookie, sign out |
+| `GET /auth/register/challenge`, `POST /auth/register` | self-registration with proof-of-work, waits for approval |
 | `GET /users/me`, `GET/PATCH/DELETE /account/settings` | current user and their settings |
 | `GET /account`, `GET /health` | Telegram and channel limits, system health |
 | `GET/POST /storages`, `PATCH/DELETE /storages/{id}`, `GET /storages/activity` | storages, read/write lamps |

@@ -27,12 +27,13 @@ flowchart LR
 
 ## Основные ручки
 
-Страницы (`src/App.tsx`): `/login`, `/dashboard`, `/files` (хранилища; `?path=` — папка), `/search`, `/tasks`,
+Страницы (`src/App.tsx`): `/login`, `/register`, `/dashboard`, `/files` (хранилища; `?path=` — папка), `/search`, `/tasks`,
 `/account`, `/settings`, `/users`, `/users/:id` (admin), `/telegram` (root).
 
 | Ручка бэкенда (`/api…`) | Зачем |
 |---|---|
 | `POST /auth/signin`, `/auth/refresh`, `/auth/logout` | вход, обновление cookie, выход |
+| `GET /auth/register/challenge`, `POST /auth/register` | самостоятельная регистрация с proof-of-work, ждёт одобрения |
 | `GET /users/me`, `GET/PATCH/DELETE /account/settings` | текущий пользователь и его настройки |
 | `GET /account`, `GET /health` | лимиты Telegram и каналов, состояние системы |
 | `GET/POST /storages`, `PATCH/DELETE /storages/{id}`, `GET /storages/activity` | хранилища, лампы чтения/записи |

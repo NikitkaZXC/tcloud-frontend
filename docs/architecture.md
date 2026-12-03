@@ -36,11 +36,12 @@ flowchart TD
 
 ## Routes
 
-`src/App.tsx`. Everything except `/login` renders inside `Layout` (`src/components/layout.tsx`).
+`src/App.tsx`. Everything except `/login` and `/register` renders inside `Layout` (`src/components/layout.tsx`).
 
 ```mermaid
 flowchart LR
     login["/login<br/>LoginPage"]
+    register["/register<br/>RegisterPage (lazy, own Suspense)"]
     subgraph shell["Layout (needs /users/me)"]
         index["/ → Navigate startPath()"]
         dash["/dashboard<br/>DashboardPage (lazy)"]
@@ -65,7 +66,7 @@ flowchart LR
 ### Bundle splitting
 
 - `/login` and `/files` (the start pages) are in the main chunk; the other pages are `React.lazy` in `App.tsx`, each in
-  its own chunk (`/telegram` pulls `qrcode.react` into its own chunk only). `Suspense` around `<Outlet />` in `Layout`
+  its own chunk (`/telegram` pulls `qrcode.react` into its own chunk only; `/register` sits outside `Layout` with its own empty `Suspense`, and its proof-of-work worker `lib/pow.worker.ts` is a separate asset). `Suspense` around `<Outlet />` in `Layout`
   shows "Loading…" (`common.loading`) in the same style as other loading states, and the sidebar stays.
 - `vite.config.ts` → `build.rolldownOptions.output.codeSplitting.groups`: `react` (react, react-dom, scheduler,
   react-router) and `vendor` (the rest of `node_modules` except `qrcode.react`). A new heavy dependency needed only by a
@@ -168,8 +169,8 @@ Any endpoint can answer `429` with the body `{"error": {"code": "rate_limited", 
 header `Retry-After: N`. `toError` puts the value from the body into `body.retry_after`, otherwise the one from the
 header (at least 1 s); `retryAfter(error)` returns N only for 429. There is one notification for the whole app:
 `notifyRateLimit` is a `toast.error` with a fixed `id` (`RATE_LIMIT_TOAST`), so repeated 429s update the same toast
-instead of adding new ones. Regular error notifications (`showError`, `useAction`) skip 429. Only `/auth/signin` shows no
-toast: sign-in shows `rate_limited` itself with a countdown; the other `/auth/*` calls (password, sessions) show the
+instead of adding new ones. Regular error notifications (`showError`, `useAction`) skip 429. Only `/auth/signin`, `/auth/register` and
+`/auth/register/challenge` show no toast (`NO_RATE_TOAST`): sign-in and registration show the 429 inline with a countdown; the other `/auth/*` calls (password, sessions) show the
 shared toast. Sending a file (XHR in `lib/upload.ts`) shows the same toast.
 
 Quotas are not rate limits: `429 send_quota_exceeded` (`retry_after`, `limit`, `window`; the Telegram send quota) and
@@ -213,7 +214,7 @@ sequenceDiagram
     C->>R: api.get('/users/me')
     R->>B: GET /api/users/me (cookie access)
     B-->>R: 401
-    alt url is not /auth/signin, /auth/refresh, /auth/logout and retry !== false
+    alt url is not /auth/signin, /auth/refresh, /auth/logout, /auth/register(/challenge) and retry !== false
         R->>F: refreshSession()
         Note over F: parallel 401s wait for the same<br/>refreshing promise
         F->>B: POST /api/auth/refresh (cookie refresh)

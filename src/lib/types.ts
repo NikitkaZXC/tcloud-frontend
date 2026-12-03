@@ -40,11 +40,23 @@ export interface Grant {
   can_delete: boolean
 }
 
+export interface StorageGrant extends Grant {
+  user_id: string
+  login: string
+}
+
+export interface RegisterChallenge {
+  challenge: string
+  difficulty: number
+  expires_at: string
+}
+
 export interface User {
   id: string
   login: string
   role: Role
   blocked: boolean
+  pending: boolean
   last_login_at: string | null
   created_at: string
   updated_at: string
@@ -82,6 +94,7 @@ export interface Storage {
   has_photo: boolean
   available: boolean
   telegram: { chat_id: number }
+  owner_id: string | null
   created_at: string
   updated_at: string
   files: number | null

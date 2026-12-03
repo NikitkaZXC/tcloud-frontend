@@ -1,4 +1,4 @@
-import { lazy } from 'react'
+import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 import { NotFound } from '@/components/extras'
 import { Layout } from '@/components/layout'
@@ -10,6 +10,7 @@ import { LoginPage } from '@/pages/login'
 
 const AccountPage = lazy(() => import('@/pages/account').then((m) => ({ default: m.AccountPage })))
 const DashboardPage = lazy(() => import('@/pages/dashboard').then((m) => ({ default: m.DashboardPage })))
+const RegisterPage = lazy(() => import('@/pages/register').then((m) => ({ default: m.RegisterPage })))
 const SearchPage = lazy(() => import('@/pages/search').then((m) => ({ default: m.SearchPage })))
 const SettingsPage = lazy(() => import('@/pages/settings').then((m) => ({ default: m.SettingsPage })))
 const TasksPage = lazy(() => import('@/pages/tasks').then((m) => ({ default: m.TasksPage })))
@@ -23,6 +24,14 @@ function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route
+        path="/register"
+        element={
+          <Suspense>
+            <RegisterPage />
+          </Suspense>
+        }
+      />
       <Route element={<Layout />}>
         <Route index element={<Navigate to={start} replace />} />
         <Route path="/dashboard" element={<DashboardPage />} />
