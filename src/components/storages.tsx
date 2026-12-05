@@ -1,9 +1,11 @@
-import { ImageIcon, PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { ImageIcon, PencilIcon, PlusIcon, Trash2Icon, UsersIcon } from 'lucide-react'
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { ChannelsRing, IoTag, PageTitle, Section, Stat, StorageIcon, UploadPulse, WRITTEN } from '@/components/fx'
 import { Confirm } from '@/components/confirm'
+import { GrantFlags, type GrantFlagValues, GrantList } from '@/components/grants'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
@@ -12,11 +14,11 @@ import { Label } from '@/components/ui/label'
 import { useAction } from '@/hooks/use-action'
 import { isAdmin, useMe } from '@/hooks/use-me'
 import { useAccount, useStorageActivity, useStorageIo, useStorages } from '@/hooks/use-storages'
-import { api, errorMessage, request } from '@/lib/api'
+import { api, ApiError, errorMessage, request } from '@/lib/api'
 import { type Activity, channelUsage, type Io, storageChangeKeys, storageTotals } from '@/lib/dashboard'
 import { filesCount, formatBytes } from '@/lib/format'
 import { isUnavailable, storageName } from '@/lib/names'
-import type { Storage } from '@/lib/types'
+import type { Storage, StorageGrant } from '@/lib/types'
 import { t } from '@/lib/i18n'
 
 export function StorageCard({ storage, activity, io, actions }: { storage: Storage; activity?: Activity; io?: Io; actions?: ReactNode }) {
@@ -62,6 +64,7 @@ export function StorageList() {
   const account = useAccount()
   const { data: me } = useMe()
   const admin = isAdmin(me)
+  const manages = (storage: Storage) => admin || (!!me && storage.owner_id === me.id)
   const totals = storageTotals(storages.data ?? [])
   const usage = channelUsage(account.data, totals.storages)
 
@@ -69,7 +72,7 @@ export function StorageList() {
     <div className="grid">
       <div className="flex flex-wrap items-end justify-between gap-4 pb-6">
         <PageTitle text={t('nav.storages')} eyebrow={t('storages.eyebrow')} />
-        {admin && <StorageForm />}
+        <StorageForm />
       </div>
       <section aria-label={t('storages.totals')} className="fx-dotted mt-4 grid grid-cols-2 border-t sm:grid-cols-3 [&>*:not(:first-child)]:fx-dotted [&>*:not(:first-child)]:border-l max-sm:[&>*:nth-child(3)]:col-span-2 max-sm:[&>*:nth-child(3)]:border-t max-sm:[&>*:nth-child(3)]:border-l-0">
         <Stat label={t('storages.files')} value={totals.files} />
@@ -102,8 +105,9 @@ export function StorageList() {
                 activity={activity[storage.id]}
                 io={io[storage.id]}
                 actions={
-                  admin && (
+                  manages(storage) && (
                     <div className="-mt-1 -mr-2 flex">
+                      <ShareStorage storage={storage} />
                       <StorageForm storage={storage} />
                       <DeleteStorage storage={storage} />
                     </div>
@@ -256,6 +260,64 @@ function PhotoPicker({ id, photo, onChange }: { id: string; photo: File | null; 
         </>
       )}
     </div>
+  )
+}
+
+export function ShareStorage({ storage }: { storage: Storage }) {
+  const key = ['storage-grants', storage.id]
+  const [open, setOpen] = useState(false)
+  const grants = useQuery({ queryKey: key, queryFn: () => api.get<StorageGrant[]>(`/storages/${storage.id}/grants`), enabled: open })
+  const [login, setLogin] = useState('')
+  const [folder, setFolder] = useState('')
+  const [flags, setFlags] = useState<GrantFlagValues>({ recursive: true, can_read: true, can_upload: false, can_delete: false })
+
+  const put = useAction(
+    () => api.put<StorageGrant>(`/storages/${storage.id}/grants`, { login, path: [storage.path, folder.replace(/^\/+|\/+$/g, '')].filter(Boolean).join('/'), ...flags }),
+    {
+      invalidate: [key],
+      success: t('user.granted'),
+      onSuccess: () => {
+        setLogin('')
+        setFolder('')
+      },
+      describe: (error) => (error instanceof ApiError && error.code === 'user_not_found' ? t('share.userNotFound') : errorMessage(error)),
+    },
+  )
+  const revoke = useAction((grant: StorageGrant) => api.del(`/storages/${storage.id}/grants/${grant.id}`), {
+    invalidate: [key],
+    success: t('user.revoked'),
+  })
+
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    put.mutate()
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="ghost" size="icon-sm" aria-label={t('share.open')}>
+          <UsersIcon />
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t('share.title', { name: storageName(storage) })}</DialogTitle>
+        </DialogHeader>
+        {grants.error && <p className="text-sm text-destructive">{errorMessage(grants.error)}</p>}
+        {grants.data && <GrantList grants={grants.data} onRevoke={(grant) => revoke.mutate(grant)} />}
+        <form onSubmit={submit} className="grid gap-3 border-t pt-4">
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Input value={login} onChange={(e) => setLogin(e.target.value)} placeholder={t('share.login')} aria-label={t('share.login')} autoComplete="off" required />
+            <Input value={folder} onChange={(e) => setFolder(e.target.value)} placeholder={t('user.folderPlaceholder')} aria-label={t('user.folderPlaceholder')} />
+          </div>
+          <GrantFlags flags={flags} onChange={setFlags} />
+          <Button type="submit" className="justify-self-start" disabled={put.isPending}>
+            {t('share.add')}
+          </Button>
+        </form>
+      </DialogContent>
+    </Dialog>
   )
 }
 

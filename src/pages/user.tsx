@@ -6,12 +6,11 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { PageTitle, PixelToggle } from '@/components/fx'
 import { ApiKeys } from '@/components/api-keys'
 import { Confirm } from '@/components/confirm'
-import { GrantList } from '@/components/grants'
+import { GrantFlags, type GrantFlagValues, GrantList } from '@/components/grants'
 import { SessionsCard } from '@/components/sessions'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -62,6 +61,7 @@ export function UserPage() {
         </Button>
         <PageTitle text={u.login} className="normal-case" />
         <Badge variant="outline">{u.role}</Badge>
+        {u.pending && <Badge variant="secondary">{t('users.pending')}</Badge>}
         {u.blocked && <Badge variant="destructive">{t('users.blocked')}</Badge>}
         <span className="text-sm text-muted-foreground">{t('user.lastLogin', { date: formatShortDate(u.last_login_at) })}</span>
         {managed && (
@@ -125,7 +125,7 @@ function Grants({ userId }: { userId: string }) {
   const storages = useStorages()
   const [storageId, setStorageId] = useState('')
   const [folder, setFolder] = useState('')
-  const [flags, setFlags] = useState({ recursive: true, can_read: true, can_upload: false, can_delete: false })
+  const [flags, setFlags] = useState<GrantFlagValues>({ recursive: true, can_read: true, can_upload: false, can_delete: false })
 
   const put = useAction(
     () => api.put<Grant>(`/users/${userId}/grants`, { path: ['tcloud', storageId, folder.replace(/^\/+|\/+$/g, '')].filter(Boolean).join('/'), ...flags }),
@@ -140,13 +140,6 @@ function Grants({ userId }: { userId: string }) {
     event.preventDefault()
     put.mutate()
   }
-
-  const labels: [keyof typeof flags, string][] = [
-    ['recursive', t('grants.recursive')],
-    ['can_read', t('grants.read')],
-    ['can_upload', t('grants.upload')],
-    ['can_delete', t('grants.delete')],
-  ]
 
   return (
     <Card>
@@ -170,14 +163,7 @@ function Grants({ userId }: { userId: string }) {
             </Select>
             <Input value={folder} onChange={(e) => setFolder(e.target.value)} placeholder={t('user.folderPlaceholder')} />
           </div>
-          <div className="flex flex-wrap gap-4">
-            {labels.map(([flag, label]) => (
-              <label key={flag} className="flex items-center gap-2 text-sm">
-                <Checkbox checked={flags[flag]} onCheckedChange={(v) => setFlags({ ...flags, [flag]: v === true })} />
-                {label}
-              </label>
-            ))}
-          </div>
+          <GrantFlags flags={flags} onChange={setFlags} />
           <Button type="submit" className="justify-self-start" disabled={!storageId || put.isPending}>
             {t('user.grant')}
           </Button>

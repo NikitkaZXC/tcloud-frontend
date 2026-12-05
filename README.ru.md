@@ -43,7 +43,8 @@ flowchart LR
 | `POST /uploads`, `/uploads/sessions` (+ `PUT/GET/DELETE /{id}`), `/uploads/batch` | загрузка файла, частями, по ссылкам |
 | `POST /folders/archive`, `/folders/archive/selection`, `GET /tasks/{id}/archive` | архив папки или выбранного |
 | `GET /tasks?ids=`, `/tasks/counts`, `POST /tasks/{id}/cancel\|retry\|priority` | задачи браузера |
-| `GET/POST /users`, `/users/{id}/grants`, `/users/{id}/api-keys` | пользователи, доступы, ключи |
+| `GET/POST /users`, `POST /users/{id}/approve`, `/users/{id}/grants`, `/users/{id}/api-keys` | пользователи, одобрение заявок, доступы, ключи |
+| `GET/PUT /storages/{id}/grants`, `DELETE /storages/{id}/grants/{grant_id}` | владельцы делятся своими хранилищами |
 | `GET /telegram`, `POST /telegram/{session}/qr\|code\|sign-in\|password\|logout` | вход в три сессии Telegram |
 
 Полный API — `../tcloud-backend/docs/`, типы ответов — `src/lib/types.ts`.

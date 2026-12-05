@@ -1,10 +1,11 @@
-import { screen, waitFor } from '@testing-library/react'
+import { QueryClient } from '@tanstack/react-query'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Storage } from '@/lib/types'
+import type { Me, Storage } from '@/lib/types'
 import { json, renderApp } from '@/test-utils'
-import { StorageForm } from './storages'
+import { ShareStorage, StorageForm, StorageList } from './storages'
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
@@ -97,5 +98,83 @@ describe('StorageForm', () => {
     await user.click(screen.getByRole('button', { name: 'Создать канал' }))
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1))
     expect(bodies(fetch)).toEqual([['POST', '/api/storages', { name: 'New', description: '' }]])
+  })
+})
+
+describe('StorageList actions', () => {
+  const own = { ...storage, id: 'own', name: 'Mine', owner_id: 'me' } as Storage
+  const other = { ...storage, id: 'other', name: 'Theirs', owner_id: 'u9' } as Storage
+
+  function setup(role: string) {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (url === '/api/storages' ? json(200, [own, other]) : url === '/api/account' ? json(200, { telegram_connected: false }) : json(200, []))))
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
+    client.setQueryData(['me'], { id: 'me', role, grants: [], settings: {} } as unknown as Me)
+    renderApp(<StorageList />, { client })
+  }
+
+  const card = (name: string) => screen.getByRole('link', { name }).closest('li')!
+
+  it('shows create to a user and manage actions only on owned storages', async () => {
+    setup('user')
+    await screen.findByRole('link', { name: 'Mine' })
+    expect(screen.getByRole('button', { name: /Создать/ })).toBeTruthy()
+    expect(within(card('Mine')).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Доступ', 'Изменить', 'Удалить'])
+    expect(within(card('Theirs')).queryAllByRole('button')).toHaveLength(0)
+  })
+
+  it('shows manage actions on every storage to an admin', async () => {
+    setup('admin')
+    await screen.findByRole('link', { name: 'Theirs' })
+    expect(within(card('Theirs')).getAllByRole('button')).toHaveLength(3)
+  })
+})
+
+describe('ShareStorage', () => {
+  const grant = { id: 'g1', storage_id: 's1', folder: 'docs', path: 'tcloud/s1/docs', recursive: true, can_read: true, can_upload: false, can_delete: false, user_id: 'u2', login: 'bob' }
+
+  it('lists, adds and revokes grants of the storage', async () => {
+    let grants = [grant]
+    const fetch = vi.fn(async (url: string, init: RequestInit) => {
+      if (init.method === 'PUT') {
+        const added = { ...grant, id: 'g2', login: 'carol', ...JSON.parse(init.body as string) }
+        grants = [...grants, added]
+        return json(200, added)
+      }
+      if (init.method === 'DELETE') {
+        grants = grants.filter((g) => !url.endsWith(g.id))
+        return new Response(null, { status: 204 })
+      }
+      return json(200, url === '/api/storages/s1/grants' ? grants : [])
+    })
+    vi.stubGlobal('fetch', fetch)
+    renderApp(<ShareStorage storage={storage} />)
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Доступ' }))
+    expect(await screen.findByText('bob')).toBeTruthy()
+    await user.type(screen.getByLabelText('Логин пользователя'), 'carol')
+    await user.type(screen.getByLabelText('Папка (пусто — всё хранилище)'), '/photos/')
+    await user.click(screen.getByRole('button', { name: 'Выдать доступ' }))
+    expect(await screen.findByText('carol')).toBeTruthy()
+    expect(bodies(fetch).find(([method]) => method === 'PUT')).toEqual([
+      'PUT',
+      '/api/storages/s1/grants',
+      { login: 'carol', path: 'tcloud/s1/photos', recursive: true, can_read: true, can_upload: false, can_delete: false },
+    ])
+    await user.click(screen.getAllByRole('button', { name: 'Забрать доступ' })[0])
+    await waitFor(() => expect(screen.queryByText('bob')).toBeNull())
+    expect(bodies(fetch).some(([method, url]) => method === 'DELETE' && url === '/api/storages/s1/grants/g1')).toBe(true)
+  })
+
+  it.each([
+    ['user_not_found', 404, 'Нет активного пользователя с таким логином'],
+    ['storage_mismatch', 422, 'Папка не из этого хранилища'],
+  ])('maps %s', async (code, status, text) => {
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => (init.method === 'PUT' ? json(status, { error: { code, message: 'x' } }) : json(200, []))))
+    renderApp(<ShareStorage storage={storage} />)
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Доступ' }))
+    await user.type(screen.getByLabelText('Логин пользователя'), 'ghost')
+    await user.click(screen.getByRole('button', { name: 'Выдать доступ' }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(text))
   })
 })

@@ -24,9 +24,10 @@ Every request goes through `api.*` (`src/lib/api.ts`). The `QueryClient` default
 | `['health']` | `GET /health` | `hooks/use-health.ts` (`useHealth`) → `components/health.tsx` (`HealthRack`) on `pages/dashboard.tsx`, `pages/telegram.tsx` | `refetchInterval` 15 s; `details` (probe latency, worker heartbeat age) are the rack metrics |
 | `['telegram']` | `GET /telegram` | `pages/dashboard.tsx` (root), `pages/telegram.tsx` | on `/telegram` polled every 2 s while the step is `qr`/`starting` |
 | `['telegram-devices']` | `GET /telegram/sessions` | `pages/telegram.tsx` | `retry: false` |
-| `['users']` | `GET /users` | `pages/users.tsx`, `pages/dashboard.tsx` (admin) | |
+| `['users']` | `GET /users` | `pages/users.tsx`, `pages/dashboard.tsx` (admin) | pending requests are filtered from it; approve/reject invalidate `users` and `user` |
 | `['user', id]` | `GET /users/{id}` | `pages/user.tsx` | |
 | `['grants', userId]` | `GET /users/{id}/grants` | `pages/user.tsx` | |
+| `['storage-grants', storageId]` | `GET /storages/{id}/grants` | `components/storages.tsx` (`ShareStorage`) | owner or admin, only while the dialog is open; `PUT`/`DELETE` invalidate it |
 | `['api-keys', userId]` | `GET /users/{id}/api-keys` | `components/api-keys.tsx` | |
 | `['upload-sessions', userId]` | `GET /uploads/sessions?user_id=` | `pages/user.tsx` | the "Unfinished uploads" card (root sees anyone, admin the `user` role), the cross sends `DELETE /uploads/sessions/{id}` |
 | `['sessions']` | `GET /auth/sessions` | `pages/account.tsx` | `components/sessions.tsx` |

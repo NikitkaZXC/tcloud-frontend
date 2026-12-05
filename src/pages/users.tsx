@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
-import { PlusIcon } from 'lucide-react'
+import { CheckIcon, PlusIcon, XIcon } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { Link } from 'react-router'
-import { PageTitle } from '@/components/fx'
+import { Confirm } from '@/components/confirm'
+import { PageTitle, Section } from '@/components/fx'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
@@ -27,6 +28,7 @@ export function UsersPage() {
         <CreateUser />
       </div>
       {users.error && <p className="text-destructive">{errorMessage(users.error)}</p>}
+      <Requests users={users.data?.filter((user) => user.pending) ?? []} />
       {users.data && (
         <div className="overflow-hidden rounded-xl border">
           <Table className="table-fixed">
@@ -45,6 +47,7 @@ export function UsersPage() {
                       <Link to={`/users/${user.id}`} className="truncate text-foreground hover:underline" title={user.login}>
                         {user.login}
                       </Link>
+                      {user.pending && <Badge variant="secondary">{t('users.pending')}</Badge>}
                       {user.blocked && <Badge variant="destructive">{t('users.blocked')}</Badge>}
                     </div>
                   </TableCell>
@@ -59,6 +62,42 @@ export function UsersPage() {
         </div>
       )}
     </div>
+  )
+}
+
+function Requests({ users }: { users: User[] }) {
+  const approve = useAction((user: User) => api.post<User>(`/users/${user.id}/approve`), {
+    invalidate: [['users'], ['user']],
+    success: t('users.approved'),
+  })
+  const reject = useAction((user: User) => api.del(`/users/${user.id}`), {
+    invalidate: [['users'], ['user']],
+    success: t('users.rejected'),
+  })
+  if (users.length === 0) return null
+  return (
+    <Section label={t('users.requests')}>
+      <ul className="grid divide-y rounded-xl border">
+        {users.map((user) => (
+          <li key={user.id} className="flex flex-wrap items-center gap-2 px-4 py-2 text-sm">
+            <Link to={`/users/${user.id}`} className="min-w-0 flex-1 truncate hover:underline" title={user.login}>
+              {user.login}
+            </Link>
+            <span className="text-xs text-muted-foreground tabular-nums" title={formatDate(user.created_at)}>
+              {t('users.requested')} {formatShortDate(user.created_at)}
+            </span>
+            <Button size="sm" onClick={() => approve.mutate(user)} disabled={approve.isPending}>
+              <CheckIcon /> {t('users.approve')}
+            </Button>
+            <Confirm title={t('users.rejectQ', { login: user.login })} description={t('users.rejectHint')} action={t('users.reject')} onConfirm={() => reject.mutate(user)}>
+              <Button size="sm" variant="outline">
+                <XIcon /> {t('users.reject')}
+              </Button>
+            </Confirm>
+          </li>
+        ))}
+      </ul>
+    </Section>
   )
 }
 

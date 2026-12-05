@@ -269,13 +269,31 @@ reminder (to get more storages, delete unneeded channels/groups in Telegram or u
 and file count (`total_size`, `files`; `null` shows "no data"). There are no "fill" bars: a Telegram channel has no
 size limit.
 
-The storage form (`StorageForm`, admins only) takes its fields from the storage on every open (`name: null` → empty),
+The create button is shown to every signed-in user: a `user` may own up to 3 storages (`409 storage_limit` with
+`limit`, shown as a toast; the hourly create limit is the shared 429 toast). Edit, delete, photo and «Sharing» show on a
+card when `isAdmin(me)` or `storage.owner_id === me.id` (`manages` in `StorageList`); the backend still answers `403`
+for anything else. The storage form (`StorageForm`) takes its fields from the storage on every open (`name: null` → empty),
 and "Cancel" resets the draft. The description is sent as is, and an empty string clears it (the backend reads `null`
 as "do not change"). The photo must be `image/jpeg|png|webp|heic|heif|gif` up to 10 MB (the backend's `PHOTO_MAX`,
 checked before sending). The picker (`PhotoPicker`) hides the native input behind a «Choose photo» label-button and
 shows a small preview (object URL, revoked on change and unmount), the file name and «Remove». `PUT /storages/{id}/photo` is a separate mutation after a successful `POST`/`PATCH`: the form
 closes and the list refreshes at once, and a photo error gets its own toast "Storage saved, but the photo failed to
 upload", so sending again does not create a second channel.
+
+«Sharing» (`ShareStorage`, people icon) opens a dialog with the storage's grants (`GET /api/storages/{id}/grants`, query
+`['storage-grants', id]`, only while open; each row: login, folder, flags, revoke = `DELETE
+/api/storages/{id}/grants/{grant_id}`) and a form: user login, folder inside this storage (empty = whole storage),
+the same flag checkboxes as on the user page (`GrantFlags` in `components/grants.tsx`) → `PUT
+/api/storages/{id}/grants` `{login, path, recursive, can_read, can_upload, can_delete}`. Errors are toasts:
+`user_not_found` (unknown, pending, blocked, admin or root login: one message, "No active user with this login"),
+`storage_mismatch`, `403` for oneself.
+
+## Users
+
+`/users` (admin/root): «Requests» at the top lists self-registered accounts waiting for approval (`pending` in
+`GET /api/users`, filtered on the client): login, request date, «Approve» (`POST /api/users/{id}/approve`) and
+«Reject» (confirmation, `DELETE /api/users/{id}`, frees the login); both invalidate `users` and `user`. Pending users
+carry a «pending» badge in the table and on `/users/:id`.
 
 ## Read and write lamps
 
