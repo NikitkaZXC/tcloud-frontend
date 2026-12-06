@@ -274,7 +274,7 @@ and file count (`total_size`, `files`; `null` shows "no data"). There are no "fi
 size limit.
 
 The create button is shown to every signed-in user: a `user` may own up to 3 storages (`409 storage_limit` with
-`limit`, shown as a toast; the hourly create limit is the shared 429 toast). Edit, delete, photo and «Sharing» show on a
+`limit`, shown as a toast; `409 storages_full` when all users together reach the global maximum; the hourly create limit is the shared 429 toast). Edit, delete, photo and «Sharing» show on a
 card when `isAdmin(me)` or `storage.owner_id === me.id` (`manages` in `StorageList`); the backend still answers `403`
 for anything else. The storage form (`StorageForm`) takes its fields from the storage on every open (`name: null` → empty),
 and "Cancel" resets the draft. The description is sent as is, and an empty string clears it (the backend reads `null`

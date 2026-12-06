@@ -174,6 +174,7 @@ export const en: Record<Key, Entry> = {
   'error.server': 'The server is not responding, try again later',
   'error.session_too_fresh': 'The Telegram session is too new for this action',
   'error.size_mismatch': 'The file size does not match the declared size',
+  'error.storages_full': 'All users together already own the maximum number of storages — contact the administrator',
   'error.storage_limit': 'You can own at most {limit} storages — delete one first',
   'error.storage_mismatch': 'The folder is not in this storage',
   'error.storage_busy': 'The storage is busy: wait for its tasks to finish',

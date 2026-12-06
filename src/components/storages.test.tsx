@@ -41,6 +41,16 @@ describe('StorageForm', () => {
     expect(invalidate.mock.calls.map(([filter]) => filter?.queryKey)).toEqual([['storages'], ['account']])
   })
 
+  it('shows storages_full from create as a toast', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json(409, { error: { code: 'storages_full', message: 'x', limit: 300 } })))
+    renderApp(<StorageForm />)
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: /Создать/ }))
+    await user.type(screen.getByLabelText('Название канала'), 'New')
+    await user.click(screen.getByRole('button', { name: 'Создать канал' }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Достигнут общий лимит хранилищ пользователей, обратитесь к администратору'))
+  })
+
   it('sends a cleared description as an empty string and resets the form on reopen', async () => {
     const fetch = vi.fn(async () => json(200, storage))
     vi.stubGlobal('fetch', fetch)
