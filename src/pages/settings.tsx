@@ -313,12 +313,14 @@ export function SettingsPage() {
             onChange={(on_conflict) => save({ uploads: { on_conflict } })}
           />
           <Choice label={t('settings.uploadPriority')} value={uploads.priority} options={priorities(isAdmin(me))} onChange={(priority) => save({ uploads: { priority } })} />
-          <Toggle
-            label={t('settings.unscannable')}
-            hint={t('settings.unscannableHint')}
-            checked={uploads.allow_unscannable}
-            onChange={(allow_unscannable) => save({ uploads: { allow_unscannable } })}
-          />
+          {isAdmin(me) && (
+            <Toggle
+              label={t('settings.unscannable')}
+              hint={t('settings.unscannableHint')}
+              checked={uploads.allow_unscannable}
+              onChange={(allow_unscannable) => save({ uploads: { allow_unscannable } })}
+            />
+          )}
           {me?.role === 'root' && (
             <Toggle
               label={t('settings.previews')}

@@ -3,6 +3,7 @@ import { screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Me, Role, User } from '@/lib/types'
 import { json, renderApp } from '@/test-utils'
+import { UrlUploadDialog } from '@/components/upload-dialog'
 import { AccountPage } from './account'
 import { DashboardPage } from './dashboard'
 import { UserPage } from './user'
@@ -84,5 +85,18 @@ describe('account page by role', () => {
     renderApp(<AccountPage />, { client: client(role), path: '/account' })
     await waitFor(() => expect(urls()).toContain('/api/auth/sessions'))
     expect(screen.queryByLabelText('Текущий') !== null).toBe(shown)
+  })
+})
+
+describe('antivirus bypass by role', () => {
+  it.each([
+    ['user', false],
+    ['admin', true],
+  ] as const)('%s sees the scan bypass options: %s', async (role, shown) => {
+    serve()
+    renderApp(<UrlUploadDialog folder="tcloud/s1" open onOpenChange={() => {}} />, { client: client(role) })
+    await screen.findByRole('dialog')
+    expect(screen.queryByText('Принимать непроверяемые') != null).toBe(shown)
+    expect(screen.queryByText('Не проверять антивирусом') != null).toBe(shown)
   })
 })

@@ -24,7 +24,7 @@ import { t } from '@/lib/i18n'
 type Options = Omit<UploadOptions, 'path'>
 
 function useOptions(): [Options, (options: Options | null) => void] {
-  const defaults = uploadOptions(useSettings().uploads)
+  const defaults = uploadOptions(useSettings().uploads, isAdmin(useMe().data))
   const [edited, setEdited] = useState<Options | null>(null)
   return [edited ?? defaults, setEdited]
 }
@@ -101,8 +101,8 @@ function OptionsFields({ options, setOptions }: { options: Options; setOptions: 
       </Field>
       <div className="grid content-start gap-3 sm:col-span-2 sm:grid-cols-2">
         <Check label={t('upload.encrypt')} hint={t('upload.encryptHint')} checked={options.encrypt} disabled={options.send_as !== 'file'} onChange={(encrypt) => setOptions({ ...options, encrypt })} />
-        <Check label={t('upload.unscannable')} hint={t('upload.unscannableHint')} checked={options.allow_unscannable} disabled={options.skip_scan} onChange={(allow_unscannable) => setOptions({ ...options, allow_unscannable })} />
-        {antivirus && <Check label={t('upload.skipScan')} hint={t('upload.skipScanHint')} checked={options.skip_scan} onChange={(skip_scan) => setOptions({ ...options, skip_scan })} />}
+        {admin && <Check label={t('upload.unscannable')} hint={t('upload.unscannableHint')} checked={options.allow_unscannable} disabled={options.skip_scan} onChange={(allow_unscannable) => setOptions({ ...options, allow_unscannable })} />}
+        {admin && antivirus && <Check label={t('upload.skipScan')} hint={t('upload.skipScanHint')} checked={options.skip_scan} onChange={(skip_scan) => setOptions({ ...options, skip_scan })} />}
       </div>
     </div>
   )

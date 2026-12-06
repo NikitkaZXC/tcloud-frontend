@@ -236,12 +236,12 @@ export function visibleTasks<T extends { status: string }>(tasks: T[], filter: T
   return filter === 'all' ? tasks : tasks.filter((task) => task.status !== 'done' && task.status !== 'cancelled')
 }
 
-export function uploadOptions(uploads: Settings['uploads']): Omit<UploadOptions, 'path'> {
+export function uploadOptions(uploads: Settings['uploads'], admin: boolean): Omit<UploadOptions, 'path'> {
   return {
     send_as: uploads.send_as,
     on_conflict: uploads.on_conflict,
     priority: uploads.priority,
-    allow_unscannable: uploads.allow_unscannable,
+    allow_unscannable: admin && uploads.allow_unscannable,
     skip_scan: false,
     encrypt: uploads.send_as === 'file' && uploads.encrypt,
   }

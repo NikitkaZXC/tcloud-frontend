@@ -211,6 +211,10 @@ How they apply:
 - Only admin and root can choose `high` priority (`isAdmin`): for others the "high, admins only" item is disabled in
   settings, the upload dialog and on Tasks. A `high` saved earlier by a `user` is silently lowered to `normal` by the
   backend.
+- «Accept unscannable files» (`uploads.allow_unscannable`) and the per-upload «Skip antivirus scan» (`skip_scan`) are
+  admin/root only (`isAdmin`): hidden in settings and the upload dialogs for others, and `uploadOptions(uploads, admin)`
+  sends `allow_unscannable: false` for a `user` even if an old setting says `true` (the backend answers a `user` who
+  sends either flag with `403 scan_bypass_forbidden`).
 - `/` and unknown addresses lead to `start_page` (`startPath`); sign-in returns to the original page or to `/`.
 - `tasks_filter = active_and_failed` hides done and cancelled tasks on Tasks (the "All / Active and failed" toggle there
   saves the setting) and in the dashboard's "Activity" (`visibleTasks`).
