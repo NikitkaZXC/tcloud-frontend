@@ -40,8 +40,6 @@ const link = {
   has_password: true,
   label: 'team',
   expires_at: null,
-  max_downloads: 5,
-  downloads: 1,
   max_file_size: 10 * 1024 * 1024,
   max_upload_bytes: 1536 * 1024 * 1024,
   uploaded_bytes: 0,
@@ -66,10 +64,10 @@ describe('presets and modes', () => {
 
 describe('link form', () => {
   it('sends only the limits of the mode, empty fields as null, MB as bytes', () => {
-    const form = { ...EMPTY_FORM, label: ' x ', password: 'pw', expires: '2030-01-02T03:04', downloads: '3', fileMb: '1.5', totalMb: '' }
-    expect(linkBody(form, 'view')).toEqual({ label: 'x', password: 'pw', expires_at: new Date('2030-01-02T03:04').toISOString(), max_downloads: 3 })
+    const form = { ...EMPTY_FORM, label: ' x ', password: 'pw', expires: '2030-01-02T03:04', fileMb: '1.5', totalMb: '' }
+    expect(linkBody(form, 'view')).toEqual({ label: 'x', password: 'pw', expires_at: new Date('2030-01-02T03:04').toISOString() })
     expect(linkBody(form, 'upload')).toEqual({ label: 'x', password: 'pw', expires_at: new Date('2030-01-02T03:04').toISOString(), max_file_size: 1572864, max_upload_bytes: null })
-    expect(linkBody(EMPTY_FORM, 'view')).toEqual({ label: null, expires_at: null, max_downloads: null })
+    expect(linkBody(EMPTY_FORM, 'view')).toEqual({ label: null, expires_at: null })
   })
 
   it('keeps the password unless a new one is typed or removal is asked', () => {
@@ -78,7 +76,7 @@ describe('link form', () => {
   })
 
   it('prefills an edit from the link', () => {
-    expect(formOf(link)).toMatchObject({ label: 'team', password: '', downloads: '5', fileMb: '10', totalMb: '1536', expires: '' })
+    expect(formOf(link)).toMatchObject({ label: 'team', password: '', fileMb: '10', totalMb: '1536', expires: '' })
     const local = formOf({ ...link, expires_at: '2030-05-06T07:08:00Z' }).expires
     expect(new Date(local).toISOString()).toBe('2030-05-06T07:08:00.000Z')
   })
@@ -108,11 +106,11 @@ describe('management api', () => {
     await closeShares({ path: 'tcloud/s1/docs' })
     expect(calls(fetch)).toEqual([
       ['POST', '/api/shares', { path: 'tcloud/s1/docs', can_read: false, can_upload: true, label: null, expires_at: null, max_file_size: null, max_upload_bytes: 1048576 }],
-      ['POST', '/api/shares', { file_id: 'f1', can_read: true, can_upload: false, label: null, expires_at: null, max_downloads: null }],
+      ['POST', '/api/shares', { file_id: 'f1', can_read: true, can_upload: false, label: null, expires_at: null }],
       ['GET', '/api/storages/s1/shares?path=tcloud%2Fs1%2Fdocs', undefined],
       ['GET', '/api/storages/s1/shares?file_id=f1', undefined],
       ['GET', '/api/shares', undefined],
-      ['PATCH', '/api/shares/l1', { label: null, expires_at: null, max_downloads: 5, max_file_size: 10485760, max_upload_bytes: 1610612736 }],
+      ['PATCH', '/api/shares/l1', { label: null, expires_at: null, max_file_size: 10485760, max_upload_bytes: 1610612736 }],
       ['DELETE', '/api/shares/l1', undefined],
       ['POST', '/api/shares/close', { path: 'tcloud/s1/docs' }],
     ])

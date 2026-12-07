@@ -8,7 +8,7 @@ vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
 afterEach(() => vi.unstubAllGlobals())
 
-const info = { kind: 'folder', name: 'Trip', can_read: true, can_upload: false, expires_at: null, downloads_left: null, max_file_size: 100, upload_bytes_left: null, file: null }
+const info = { kind: 'folder', name: 'Trip', can_read: true, can_upload: false, expires_at: null, max_file_size: 100, upload_bytes_left: null, file: null }
 const page = { path: '', size: 3, total_files: 1, total_folders: 1, direct_files: 1, next_cursor: null, items: [
   { type: 'folder', id: 'd1', name: 'Day 1', path: 'Day 1', size: 0, files: 0, created_at: '', updated_at: '' },
   { type: 'file', id: 'f1', name: '<b>a</b>.jpg', size: 3, mime: 'image/jpeg', kind: 'photo', width: 1, height: 1, duration: null, encrypted: false, created_at: '', updated_at: 'v' },

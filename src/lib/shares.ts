@@ -41,12 +41,11 @@ export interface LinkForm {
   password: string
   dropPassword: boolean
   expires: string
-  downloads: string
   fileMb: string
   totalMb: string
 }
 
-export const EMPTY_FORM: LinkForm = { label: '', password: '', dropPassword: false, expires: '', downloads: '', fileMb: '', totalMb: '' }
+export const EMPTY_FORM: LinkForm = { label: '', password: '', dropPassword: false, expires: '', fileMb: '', totalMb: '' }
 
 const MB = 1024 * 1024
 const mb = (value: string) => (value.trim() ? Math.round(Number(value) * MB) : null)
@@ -63,7 +62,6 @@ export function formOf(link: ShareLink): LinkForm {
     ...EMPTY_FORM,
     label: link.label ?? '',
     expires: localInput(link.expires_at),
-    downloads: link.max_downloads == null ? '' : String(link.max_downloads),
     fileMb: toMb(link.max_file_size),
     totalMb: toMb(link.max_upload_bytes),
   }
@@ -73,7 +71,6 @@ export function linkBody(form: LinkForm, mode: ShareMode): Record<string, unknow
   const body: Record<string, unknown> = { label: form.label.trim() || null, expires_at: form.expires ? new Date(form.expires).toISOString() : null }
   if (form.password) body.password = form.password
   else if (form.dropPassword) body.password = null
-  if (MODES[mode].can_read) body.max_downloads = form.downloads.trim() ? Number(form.downloads) : null
   if (MODES[mode].can_upload) {
     body.max_file_size = mb(form.fileMb)
     body.max_upload_bytes = mb(form.totalMb)

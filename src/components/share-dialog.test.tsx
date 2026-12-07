@@ -13,7 +13,7 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-const created = { id: 'l1', storage_id: 's1', kind: 'folder', path: 'tcloud/s1/docs', label: null, can_read: true, can_upload: false, has_password: false, expires_at: null, max_downloads: null, downloads: 0, max_file_size: null, max_upload_bytes: null, uploaded_bytes: 0, creator_login: 'ann', token: 'tok123', url: '/s/tok123' }
+const created = { id: 'l1', storage_id: 's1', kind: 'folder', path: 'tcloud/s1/docs', label: null, can_read: true, can_upload: false, has_password: false, expires_at: null, max_file_size: null, max_upload_bytes: null, uploaded_bytes: 0, creator_login: 'ann', token: 'tok123', url: '/s/tok123' }
 
 function Harness({ target = { path: 'tcloud/s1/docs' } as { path: string } | { file_id: string } }) {
   const [open, setOpen] = useState(false)

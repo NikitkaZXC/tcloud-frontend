@@ -294,11 +294,11 @@ upload", so sending again does not create a second channel.
 `tcloud-backend/docs/flows/shares.md`.
 
 - **Public links**: `GET /api/storages/{id}/shares?path=` (exactly this folder, the storage path = storage links) or
-  `?file_id=`. Each row: label, mode, expiry, password yes/no, downloads used/limit, uploaded/limit, per-file cap,
+  `?file_id=`. Each row: label, mode, expiry, password yes/no, uploaded/limit, per-file cap,
   creator; edit (inline form → `PATCH /api/shares/{id}`: label, new password or «Remove password», expiry, the limits of
   the link's mode; empty field = `null` = no limit) and revoke (confirm → `DELETE`).
 - **New link**: mode View / Upload only / View + upload (`MODES`; a file link is view only), label, password, expiry
-  (`datetime-local`, sent as UTC ISO), download limit (view modes), max file size and total upload limit in MB (upload
+  (`datetime-local`, sent as UTC ISO), max file size and total upload limit in MB (upload
   modes). `POST /api/shares` returns the token once: the dialog shows `${location.origin}/s/<token>` in a read-only
   field with «Copy» and a note that it will not be shown again. The token lives only in that component's state and is
   dropped when the dialog closes; it is never cached or stored.
@@ -320,8 +320,7 @@ and every call uses `request(..., {retry: false})` so a visitor's own session is
   shows one "link not found or expired" panel.
 - File link: thumbnail, size, «Preview» (media) and «Download».
 - View: paged listing (`/items`, 50 per page, `LoadMore`), relative `?path=` in the page URL, breadcrumbs starting at
-  the link root, thumbnails (`/files/{id}/thumb`), preview dialog and download (`/files/{id}/download`). A preview
-  loads the file from byte 0, so it counts as a download when the link has a download limit.
+  the link root, thumbnails (`/files/{id}/thumb`), preview dialog and download (`/files/{id}/download`).
 - Upload (View + upload: into the current folder; Upload only: drop zone and nothing else, with an antivirus note):
   drop zone + file picker, one raw `POST …/uploads?name=&path=` at a time over XHR (`publicUpload`, progress, no
   refresh on 401). Before sending, `uploadProblem` checks each file against `max_file_size` and `upload_bytes_left`

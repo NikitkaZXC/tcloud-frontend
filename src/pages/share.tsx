@@ -65,7 +65,6 @@ function Unlock({ token }: { token: string }) {
 function Shared({ token, info }: { token: string; info: PublicShare }) {
   const meta = [
     info.expires_at && t('public.until', { date: formatDate(info.expires_at) }),
-    info.can_read && info.downloads_left != null && t('public.downloadsLeft', { n: info.downloads_left }),
   ].filter(Boolean)
   return (
     <main className="mx-auto grid w-full max-w-5xl gap-6 px-4 py-6 md:px-8">

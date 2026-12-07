@@ -332,8 +332,6 @@ export interface ShareLink {
   can_upload: boolean
   has_password: boolean
   expires_at: string | null
-  max_downloads: number | null
-  downloads: number
   max_file_size: number | null
   max_upload_bytes: number | null
   uploaded_bytes: number
@@ -385,7 +383,6 @@ export interface PublicShare {
   can_read: boolean
   can_upload: boolean
   expires_at: string | null
-  downloads_left: number | null
   max_file_size: number
   upload_bytes_left: number | null
   file: PublicFile | null

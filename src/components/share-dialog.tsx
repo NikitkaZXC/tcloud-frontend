@@ -72,7 +72,6 @@ function LinkFields({ form, onChange, mode, hasPassword }: { form: LinkForm; onC
       <Field label={t('shares.label')} value={form.label} onChange={set('label')} maxLength={200} />
       <Field label={t(hasPassword ? 'shares.newPassword' : 'shares.password')} type="password" autoComplete="new-password" value={form.password} onChange={set('password')} maxLength={256} disabled={form.dropPassword} />
       <Field label={t('shares.expires')} type="datetime-local" value={form.expires} onChange={set('expires')} />
-      {mode !== 'upload' && <Field label={t('shares.maxDownloads')} type="number" min={1} step={1} value={form.downloads} onChange={set('downloads')} />}
       {mode !== 'view' && (
         <>
           <Field label={t('shares.maxFileSize')} type="number" min={0.01} step="any" value={form.fileMb} onChange={set('fileMb')} />
@@ -91,7 +90,7 @@ function LinkFields({ form, onChange, mode, hasPassword }: { form: LinkForm; onC
   )
 }
 
-const limit = (used: string, max: number | null, format: (n: number) => string = String) => ({ used, max: max == null ? t('shares.unlimited') : format(max) })
+const limit = (used: number, max: number | null) => ({ used: formatBytes(used), max: max == null ? t('shares.unlimited') : formatBytes(max) })
 
 export function LinkRow({ link, showTarget }: { link: ShareLink; showTarget?: boolean }) {
   const storages = useStorages().data ?? []
@@ -127,8 +126,7 @@ export function LinkRow({ link, showTarget }: { link: ShareLink; showTarget?: bo
           {link.has_password && <LockIcon className="mr-1 inline size-3 align-[-1px]" aria-hidden />}
           {t(link.has_password ? 'shares.withPassword' : 'shares.noPassword')}
         </span>
-        {link.can_read && <span>{t('shares.downloads', limit(String(link.downloads), link.max_downloads))}</span>}
-        {link.can_upload && <span>{t('shares.uploaded', limit(formatBytes(link.uploaded_bytes), link.max_upload_bytes, formatBytes))}</span>}
+        {link.can_upload && <span>{t('shares.uploaded', limit(link.uploaded_bytes, link.max_upload_bytes))}</span>}
         {link.can_upload && link.max_file_size != null && <span>{t('shares.perFile', { size: formatBytes(link.max_file_size) })}</span>}
         <span>{t('shares.by', { login: link.creator_login })}</span>
       </p>
