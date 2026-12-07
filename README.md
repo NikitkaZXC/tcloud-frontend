@@ -28,7 +28,7 @@ flowchart LR
 ## Main endpoints
 
 Pages (`src/App.tsx`): `/login`, `/register`, `/dashboard`, `/files` (storages; `?path=` is a folder), `/search`, `/tasks`,
-`/account`, `/settings`, `/users`, `/users/:id` (admin), `/telegram` (root).
+`/account`, `/settings`, `/users`, `/users/:id` (admin), `/telegram` (root), `/s/:token` (public share link, no account).
 
 | Backend endpoint (`/api…`) | Purpose |
 |---|---|
@@ -45,6 +45,8 @@ Pages (`src/App.tsx`): `/login`, `/register`, `/dashboard`, `/files` (storages; 
 | `GET /tasks?ids=`, `/tasks/counts`, `POST /tasks/{id}/cancel\|retry\|priority` | browser tasks |
 | `GET/POST /users`, `POST /users/{id}/approve`, `/users/{id}/grants`, `/users/{id}/api-keys` | users, sign-up approval, grants, keys |
 | `GET/PUT /storages/{id}/grants`, `DELETE /storages/{id}/grants/{grant_id}` | storage owners share their storages |
+| `POST/GET /shares`, `PATCH/DELETE /shares/{id}`, `POST /shares/close`, `GET /storages/{id}/shares` | public share links, close access |
+| `GET /public/shares/{token}` (+ `/unlock`, `/items`, `/files/{id}/download\|thumb`, `/uploads`) | the public `/s/:token` page |
 | `GET /telegram`, `POST /telegram/{session}/qr\|code\|sign-in\|password\|logout` | sign-in for the three Telegram sessions |
 
 Full API: [tcloud-backend docs](https://github.com/NikitkaZXC/tcloud-backend/tree/main/docs); response types:

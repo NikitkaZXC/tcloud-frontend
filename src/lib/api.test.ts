@@ -156,6 +156,7 @@ describe('leaveOn401', () => {
       [new ApiError(401, { code: 'invalid_credentials', message: 'x' }), '/account'],
       [new ApiError(403, { code: 'forbidden', message: 'x' }), '/files'],
       [new ApiError(401, { code: 'unauthorized', message: 'x' }), '/login'],
+      [new ApiError(401, { code: 'share_password_required', message: 'x' }), '/s/abc'],
     ] as const) {
       const r = router(path)
       const c = client()
@@ -166,7 +167,7 @@ describe('leaveOn401', () => {
 })
 
 it('translates every backend error code the UI can meet', () => {
-  for (const code of ['token_expired', 'token_invalid', 'invalid_cursor', 'previews_disabled', 'cross_site_request', 'internal', 'interrupted', 'lost', 'client_disconnected']) {
+  for (const code of ['token_expired', 'token_invalid', 'invalid_cursor', 'previews_disabled', 'cross_site_request', 'internal', 'interrupted', 'lost', 'client_disconnected', 'share_not_found', 'share_password_required', 'share_password_invalid', 'share_link_not_found', 'share_invalid_mode', 'share_forbidden', 'share_quota_exceeded', 'length_required', 'rate_limited']) {
     expect(errorMessage(new ApiError(400, { code, message: 'raw' })), code).not.toContain('raw')
   }
 })

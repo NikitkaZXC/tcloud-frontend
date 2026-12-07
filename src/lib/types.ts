@@ -317,3 +317,86 @@ export interface MimeCount {
   mime: string
   files: number
 }
+
+export type ShareKind = 'storage' | 'folder' | 'file'
+
+export interface ShareLink {
+  id: string
+  storage_id: string
+  kind: ShareKind
+  path: string
+  folder_id: string | null
+  file_id: string | null
+  label: string | null
+  can_read: boolean
+  can_upload: boolean
+  has_password: boolean
+  expires_at: string | null
+  max_downloads: number | null
+  downloads: number
+  max_file_size: number | null
+  max_upload_bytes: number | null
+  uploaded_bytes: number
+  created_by: string
+  creator_login: string
+  created_at: string
+  updated_at: string
+}
+
+export interface ShareCreated extends ShareLink {
+  token: string
+  url: string
+}
+
+export interface ShareClosed {
+  links: number
+  grants: number
+}
+
+export interface PublicFile {
+  type: 'file'
+  id: string
+  name: string
+  size: number
+  mime: string
+  kind: TFile['kind']
+  width: number | null
+  height: number | null
+  duration: number | null
+  encrypted: boolean
+  created_at: string
+  updated_at: string
+}
+
+export interface PublicFolder {
+  type: 'folder'
+  id: string
+  name: string
+  path: string
+  size: number
+  files: number
+  created_at: string
+  updated_at: string
+}
+
+export interface PublicShare {
+  kind: ShareKind
+  name: string
+  can_read: boolean
+  can_upload: boolean
+  expires_at: string | null
+  downloads_left: number | null
+  max_file_size: number
+  upload_bytes_left: number | null
+  file: PublicFile | null
+}
+
+export interface PublicListing {
+  path: string
+  size: number | null
+  total_files: number | null
+  total_folders: number | null
+  direct_files: number | null
+  items: (PublicFolder | PublicFile)[]
+  next_cursor: string | null
+}

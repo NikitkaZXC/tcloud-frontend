@@ -7,8 +7,8 @@ import { cn } from '@/lib/utils'
 const KIND_ICONS = { photo: ImageIcon, video: FilmIcon, audio: MusicIcon, animation: FilmIcon, document: FileTextIcon }
 const failed = new Set<string>()
 
-export function Thumb({ file, className, iconClassName }: { file: TFile; className?: string; iconClassName?: string }) {
-  const url = thumbUrl(file)
+export function Thumb({ file, src, className, iconClassName }: { file: Pick<TFile, 'kind'> & Partial<Pick<TFile, 'uuid' | 'updated_at'>>; src?: string | null; className?: string; iconClassName?: string }) {
+  const url = src !== undefined ? src : thumbUrl(file as TFile)
   const [broken, setBroken] = useState(false)
   if (!url || broken || failed.has(url)) {
     const Icon = KIND_ICONS[file.kind] ?? FileIcon

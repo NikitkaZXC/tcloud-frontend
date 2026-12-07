@@ -28,7 +28,7 @@ flowchart LR
 ## Основные ручки
 
 Страницы (`src/App.tsx`): `/login`, `/register`, `/dashboard`, `/files` (хранилища; `?path=` — папка), `/search`, `/tasks`,
-`/account`, `/settings`, `/users`, `/users/:id` (admin), `/telegram` (root).
+`/account`, `/settings`, `/users`, `/users/:id` (admin), `/telegram` (root), `/s/:token` (публичная ссылка, без аккаунта).
 
 | Ручка бэкенда (`/api…`) | Зачем |
 |---|---|
@@ -45,6 +45,8 @@ flowchart LR
 | `GET /tasks?ids=`, `/tasks/counts`, `POST /tasks/{id}/cancel\|retry\|priority` | задачи браузера |
 | `GET/POST /users`, `POST /users/{id}/approve`, `/users/{id}/grants`, `/users/{id}/api-keys` | пользователи, одобрение заявок, доступы, ключи |
 | `GET/PUT /storages/{id}/grants`, `DELETE /storages/{id}/grants/{grant_id}` | владельцы делятся своими хранилищами |
+| `POST/GET /shares`, `PATCH/DELETE /shares/{id}`, `POST /shares/close`, `GET /storages/{id}/shares` | публичные ссылки, закрытие доступа |
+| `GET /public/shares/{token}` (+ `/unlock`, `/items`, `/files/{id}/download\|thumb`, `/uploads`) | публичная страница `/s/:token` |
 | `GET /telegram`, `POST /telegram/{session}/qr\|code\|sign-in\|password\|logout` | вход в три сессии Telegram |
 
 Полный API — `../tcloud-backend/docs/`, типы ответов — `src/lib/types.ts`.

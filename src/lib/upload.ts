@@ -97,9 +97,9 @@ function send(method: string, url: string, body: Blob | null, onProgress: (loade
   })
 }
 
-async function call<T>(method: string, url: string, body: Blob | null, onProgress: (loaded: number) => void, signal?: AbortSignal): Promise<T> {
+export async function call<T>(method: string, url: string, body: Blob | null, onProgress: (loaded: number) => void, signal?: AbortSignal, refresh = true): Promise<T> {
   let xhr = await send(method, url, body, onProgress, signal)
-  if (xhr.status === 401 && (await refreshSession())) xhr = await send(method, url, body, onProgress, signal)
+  if (xhr.status === 401 && refresh && (await refreshSession())) xhr = await send(method, url, body, onProgress, signal)
   let parsed: unknown = null
   try {
     parsed = JSON.parse(xhr.responseText)

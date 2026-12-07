@@ -13,6 +13,7 @@ import {
   ListIcon,
   LockIcon,
   MoreHorizontalIcon,
+  Share2Icon,
   Trash2Icon,
   UploadIcon,
   XIcon,
@@ -22,6 +23,8 @@ import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { Confirm } from '@/components/confirm'
 import { FileDialog } from '@/components/file-dialog'
+import { ShareDialog } from '@/components/share-dialog'
+import { isAdmin, useMe } from '@/hooks/use-me'
 import { FolderUploads, IoBanner } from '@/components/folder-uploads'
 import { StorageIcon } from '@/components/fx'
 import { Thumb } from '@/components/thumb'
@@ -130,7 +133,7 @@ function ArchiveMenu({ onArchive, label = t('folder.archiveFolder'), children }:
   )
 }
 
-function FileMenu({ file, onOpen, onDelete, skip }: { file: TFile; onOpen: () => void; onDelete: () => void; skip: boolean }) {
+function FileMenu({ file, onOpen, onDelete, onShare, skip }: { file: TFile; onOpen: () => void; onDelete: () => void; onShare?: () => void; skip: boolean }) {
   const [confirm, setConfirm] = useState(false)
   return (
     <DropdownMenu>
@@ -154,6 +157,11 @@ function FileMenu({ file, onOpen, onDelete, skip }: { file: TFile; onOpen: () =>
         <DropdownMenuItem onSelect={() => copy(absoluteUrl(downloadUrl(file)), t('folder.copiedLink'))}>
           <LinkIcon /> {t('folder.copyLink')}
         </DropdownMenuItem>
+        {onShare && (
+          <DropdownMenuItem onSelect={onShare}>
+            <Share2Icon /> {t('shares.open')}…
+          </DropdownMenuItem>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={onOpen}>{t('folder.properties')}</DropdownMenuItem>
         <DropdownMenuSeparator className="sm:hidden" />
@@ -210,6 +218,8 @@ export function FolderView({ path }: { path: string }) {
   const queryClient = useQueryClient()
   const storages = useStorages()
   const [opened, setOpened] = useState<TFile | null>(null)
+  const [sharing, setSharing] = useState<{ target: { path: string } | { file_id: string }; name: string } | null>(null)
+  const { data: me } = useMe()
   const [files, setFiles] = useState<Picked[]>([])
   const [urlOpen, setUrlOpen] = useState(false)
   const [folderOpen, setFolderOpen] = useState(false)
@@ -244,6 +254,7 @@ export function FolderView({ path }: { path: string }) {
   const storageId = storageIdOf(path)
   const storage = storages.data?.find((s) => s.id === storageId)
   const isRoot = path.split('/').length <= 2
+  const manages = !!storage && (isAdmin(me) || (!!me && storage.owner_id === me.id))
   const entries = listingEntries(listing.data?.pages ?? [])
   const order = entries.map((e) => (e.type === 'folder' ? folderKey(e.item.path) : fileKey(e.item.uuid)))
   const picked = order.filter((key) => selected.has(key))
@@ -503,7 +514,7 @@ export function FolderView({ path }: { path: string }) {
       <Button variant="ghost" size="icon-sm" className="max-sm:hidden" aria-label={t('folder.copyLink')} onClick={() => copy(absoluteUrl(downloadUrl(file)), t('folder.copiedLink'))}>
         <LinkIcon />
       </Button>
-      <FileMenu file={file} skip={skipConfirm} onOpen={() => setOpened(file)} onDelete={() => removeFile.mutate(file)} />
+      <FileMenu file={file} skip={skipConfirm} onOpen={() => setOpened(file)} onDelete={() => removeFile.mutate(file)} onShare={manages ? () => setSharing({ target: { file_id: file.uuid }, name: file.name }) : undefined} />
       <Confirm skip={skipConfirm} title={t('folder.deleteFileQ', { name: file.name })} onConfirm={() => removeFile.mutate(file)}>
         <Button variant="ghost" size="icon-sm" className="max-sm:hidden" aria-label={t('folder.deleteName', { name: file.name })}>
           <Trash2Icon />
@@ -695,6 +706,11 @@ export function FolderView({ path }: { path: string }) {
         <Button variant="outline" onClick={() => setUrlOpen(true)}>
           <LinkIcon /> <span className="max-sm:sr-only">{t('folder.byLink')}</span>
         </Button>
+        {manages && (
+          <Button variant="outline" onClick={() => setSharing({ target: { path }, name: isRoot ? storageName(storage) : fileName(path) })}>
+            <Share2Icon /> <span className="max-sm:sr-only">{t('shares.open')}</span>
+          </Button>
+        )}
         <Button variant="outline" onClick={() => setFolderOpen(true)}>
           <FolderPlusIcon /> <span className="max-sm:sr-only">{t('folder.newFolder')}</span>
         </Button>
@@ -855,6 +871,7 @@ export function FolderView({ path }: { path: string }) {
       <UploadDialog folder={path} files={files} onClose={() => setFiles([])} />
       <UrlUploadDialog folder={path} open={urlOpen} onOpenChange={setUrlOpen} />
       <NewFolderDialog parent={path} open={folderOpen} onOpenChange={setFolderOpen} />
+      {sharing && <ShareDialog storageId={storageId} target={sharing.target} name={sharing.name} root={'path' in sharing.target && isRoot} open onOpenChange={(next) => !next && setSharing(null)} />}
     </div>
   )
 }

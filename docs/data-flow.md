@@ -27,7 +27,11 @@ Every request goes through `api.*` (`src/lib/api.ts`). The `QueryClient` default
 | `['users']` | `GET /users` | `pages/users.tsx`, `pages/dashboard.tsx` (admin) | pending requests are filtered from it; approve/reject invalidate `users` and `user` |
 | `['user', id]` | `GET /users/{id}` | `pages/user.tsx` | |
 | `['grants', userId]` | `GET /users/{id}/grants` | `pages/user.tsx` | |
-| `['storage-grants', storageId]` | `GET /storages/{id}/grants` | `components/storages.tsx` (`ShareStorage`) | owner or admin, only while the dialog is open; `PUT`/`DELETE` invalidate it |
+| `['storage-grants', storageId]` | `GET /storages/{id}/grants` | `components/share-dialog.tsx` (`ShareDialog` → people panel) | owner or admin, only while the dialog is open; `PUT`/`DELETE` and «Close access» invalidate it |
+| `['shares', storageId, target]` (`sharesKey`) | `GET /storages/{id}/shares?path=` or `?file_id=` | `components/share-dialog.tsx` (`ShareDialog`) | only while the dialog is open; create/edit/revoke/close invalidate `shares` and `my-shares` |
+| `['my-shares']` | `GET /shares` | `components/share-dialog.tsx` (`MyLinks`) on `/account` | links the user created |
+| `['public-share', token]` | `GET /public/shares/{token}` | `pages/share.tsx` | `retry: false`; `401 share_password_required` → password form, unlock invalidates it; any `404` → "link not found or expired" |
+| `['public-items', token, path, params]` | `GET /public/shares/{token}/items` | `pages/share.tsx` (`useInfiniteQuery`) | 50 per page, default sort, `path` relative to the link root (`?path=` in the page URL); a successful upload invalidates it |
 | `['api-keys', userId]` | `GET /users/{id}/api-keys` | `components/api-keys.tsx` | |
 | `['upload-sessions', userId]` | `GET /uploads/sessions?user_id=` | `pages/user.tsx` | the "Unfinished uploads" card (root sees anyone, admin the `user` role), the cross sends `DELETE /uploads/sessions/{id}` |
 | `['sessions']` | `GET /auth/sessions` | `pages/account.tsx` | `components/sessions.tsx` |

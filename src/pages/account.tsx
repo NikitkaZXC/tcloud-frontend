@@ -6,6 +6,7 @@ import { ApiKeys } from '@/components/api-keys'
 import { Confirm } from '@/components/confirm'
 import { GrantList } from '@/components/grants'
 import { SessionsCard } from '@/components/sessions'
+import { MyLinks } from '@/components/share-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -30,6 +31,7 @@ export function AccountPage() {
         {me.role !== 'root' && <PasswordCard />}
         <ApiKeys userId={me.id} />
         <Sessions />
+        <MyLinks />
         {!isAdmin(me) && (
           <Card>
             <CardHeader>

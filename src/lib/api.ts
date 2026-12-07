@@ -90,7 +90,7 @@ interface Router {
 
 export function leaveOn401(error: unknown, client: QueryClient, router: Router) {
   const { pathname, search } = router.state.location
-  if (!(error instanceof ApiError && error.status === 401 && error.code !== 'invalid_credentials') || pathname === '/login') return
+  if (!(error instanceof ApiError && error.status === 401 && error.code !== 'invalid_credentials') || pathname === '/login' || pathname.startsWith('/s/')) return
   client.clear()
   router.navigate('/login', { replace: true, state: { from: pathname + search } })
 }

@@ -36,12 +36,13 @@ flowchart TD
 
 ## Routes
 
-`src/App.tsx`. Everything except `/login` and `/register` renders inside `Layout` (`src/components/layout.tsx`).
+`src/App.tsx`. Everything except `/login`, `/register` and the public share page `/s/:token` renders inside `Layout` (`src/components/layout.tsx`).
 
 ```mermaid
 flowchart LR
     login["/login<br/>LoginPage"]
     register["/register<br/>RegisterPage (lazy, own Suspense)"]
+    share["/s/:token<br/>SharePage (lazy, own Suspense, no auth)"]
     subgraph shell["Layout (needs /users/me)"]
         index["/ → Navigate startPath()"]
         dash["/dashboard<br/>DashboardPage (lazy)"]
@@ -120,9 +121,13 @@ flowchart LR
   otherwise anyone, even without auth, could send a gigabyte of JSON, for example to `/api/auth/signin`. Only the
   routes that read the body as a stream have no limit and no request buffering (`client_max_body_size 0`,
   `proxy_request_buffering off`), in a separate regex `location`
-  `^/api/(uploads|uploads/sessions/[^/]+|storages/[^/]+/photo)$`: `POST /api/uploads` (exactly this path;
-  `/api/uploads/sessions`, `/from-url` and the others are under the limit), `PUT /api/uploads/sessions/{id}` (chunks)
-  and `PUT /api/storages/{id}/photo`. A new streaming backend route must be added to this regex.
+  `^/api/(uploads|uploads/sessions/[^/]+|storages/[^/]+/photo|public/shares/[^/]+/uploads)$`: `POST /api/uploads` (exactly this path;
+  `/api/uploads/sessions`, `/from-url` and the others are under the limit), `PUT /api/uploads/sessions/{id}` (chunks),
+  `PUT /api/storages/{id}/photo` and the public share upload `POST /api/public/shares/{token}/uploads`. File bodies
+  (`/api/files/{id}/download|thumb`, `/api/tasks/{id}/archive`, `/api/public/shares/{token}/files/{id}/download|thumb`)
+  get `gzip off` in their own `location`. A new streaming backend route must be added to these regexes. The public page
+  `/s/<token>` is served as the SPA by `location /` (`try_files $uri /index.html`); `Referrer-Policy: no-referrer`
+  keeps the token out of `Referer`.
 - Security headers live in `docker/security-headers.conf`, included in `server` and in every `location` that has its
   own `add_header` (`/assets/`, `/fonts/`, `/`): an `add_header` in a `location` cancels the ones inherited from
   `server`. Every `add_header` uses `always` (also on 4xx/5xx). The backend sends the same headers, so the same file
@@ -259,7 +264,8 @@ sequenceDiagram
 - A `401` from `/users/me` leads to `/login` through `Layout` (`Navigate`, `state.from`). A `401` from any other query or
   mutation (after the refresh already failed) is caught by `QueryCache`/`MutationCache` `onError` in `main.tsx` →
   `leaveOn401` (`lib/api.ts`): `queryClient.clear()` and `router.navigate('/login', {replace, state.from})`. It does not
-  fire for `invalid_credentials` (wrong password) or when already on `/login`, so there is no double navigation.
+  fire for `invalid_credentials` (wrong password), when already on `/login`, or on the public share page `/s/…` (its
+  `401 share_password_required` means "show the password form", never "sign in").
 - `GET /api/health` without a valid access cookie answers with the public `{status}` (200, no `workers`): `fetchHealth`
   (`hooks/use-health.ts`) then calls `refreshSession()` and repeats the request once, and if the answer is public again,
   throws `ApiError(401, token_expired)`.

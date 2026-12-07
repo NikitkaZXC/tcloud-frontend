@@ -16,7 +16,7 @@ server {
     gzip_min_length 1024;
     gzip_types text/css application/javascript application/json image/svg+xml;
 
-    location ~ ^/api/(files/[^/]+/(download|thumb)|tasks/[^/]+/archive)$ {
+    location ~ ^/api/(files/[^/]+/(download|thumb)|tasks/[^/]+/archive|public/shares/[^/]+/files/[^/]+/(download|thumb))$ {
         gzip off;
         proxy_pass ${API_UPSTREAM};
         proxy_set_header Host $http_host;
@@ -28,7 +28,7 @@ server {
         proxy_send_timeout 1h;
     }
 
-    location ~ ^/api/(uploads|uploads/sessions/[^/]+|storages/[^/]+/photo)$ {
+    location ~ ^/api/(uploads|uploads/sessions/[^/]+|storages/[^/]+/photo|public/shares/[^/]+/uploads)$ {
         gzip_types application/json;
         proxy_pass ${API_UPSTREAM};
         proxy_set_header Host $http_host;

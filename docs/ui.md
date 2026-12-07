@@ -284,13 +284,50 @@ shows a small preview (object URL, revoked on change and unmount), the file name
 closes and the list refreshes at once, and a photo error gets its own toast "Storage saved, but the photo failed to
 upload", so sending again does not create a second channel.
 
-«Sharing» (`ShareStorage`, people icon) opens a dialog with the storage's grants (`GET /api/storages/{id}/grants`, query
-`['storage-grants', id]`, only while open; each row: login, folder, flags, revoke = `DELETE
-/api/storages/{id}/grants/{grant_id}`) and a form: user login, folder inside this storage (empty = whole storage),
-the same flag checkboxes as on the user page (`GrantFlags` in `components/grants.tsx`) → `PUT
-/api/storages/{id}/grants` `{login, path, recursive, can_read, can_upload, can_delete}`. Errors are toasts:
-`user_not_found` (unknown, pending, blocked, admin or root login: one message, "No active user with this login"),
-`storage_mismatch`, `403` for oneself.
+«Sharing» (`ShareStorage`, people icon) opens the share dialog for the whole storage (see below).
+
+## Sharing
+
+`ShareDialog` (`components/share-dialog.tsx`) opens from the storage card, the «Share» button of the folder toolbar
+(current folder or storage root) and «Share…» in a file's menu; all three show only when `isAdmin(me)` or
+`storage.owner_id === me.id`, the backend still answers `403`. Logic in `lib/shares.ts`; backend contract in
+`tcloud-backend/docs/flows/shares.md`.
+
+- **Public links**: `GET /api/storages/{id}/shares?path=` (exactly this folder, the storage path = storage links) or
+  `?file_id=`. Each row: label, mode, expiry, password yes/no, downloads used/limit, uploaded/limit, per-file cap,
+  creator; edit (inline form → `PATCH /api/shares/{id}`: label, new password or «Remove password», expiry, the limits of
+  the link's mode; empty field = `null` = no limit) and revoke (confirm → `DELETE`).
+- **New link**: mode View / Upload only / View + upload (`MODES`; a file link is view only), label, password, expiry
+  (`datetime-local`, sent as UTC ISO), download limit (view modes), max file size and total upload limit in MB (upload
+  modes). `POST /api/shares` returns the token once: the dialog shows `${location.origin}/s/<token>` in a read-only
+  field with «Copy» and a note that it will not be shown again. The token lives only in that component's state and is
+  dropped when the dialog closes; it is never cached or stored.
+- **People** (folders and storages, not files): the storage's grants filtered to this folder and below, shown as presets
+  (`PRESETS`: View = read, Upload = upload, Edit = read + upload + delete, all recursive; anything else shows the raw
+  flags); the form takes a login, an optional subfolder and a preset → `PUT /api/storages/{id}/grants` (a repeated
+  `PUT` on the same folder replaces the grant). The user page keeps the raw checkboxes (`GrantFlags`).
+- **Close access**: destructive confirm → `POST /api/shares/close` (`{path}`: every link and every user grant on this
+  folder and below; `{file_id}`: the file's links) → toast with the counts.
+- **My links** card on `/account`: `GET /api/shares` (links the user created) with the same rows.
+
+### Public page `/s/:token`
+
+`pages/share.tsx`, lazy, outside `Layout`: no `/users/me`, no sidebar, no login redirect (`leaveOn401` skips `/s/…`),
+and every call uses `request(..., {retry: false})` so a visitor's own session is never refreshed or touched.
+
+- `GET /api/public/shares/{token}` → `401 share_password_required` shows a password form (`POST …/unlock`; the
+  `share_unlock` cookie is HttpOnly and handled by the browser, the password goes only in the JSON body); any `404`
+  shows one "link not found or expired" panel.
+- File link: thumbnail, size, «Preview» (media) and «Download».
+- View: paged listing (`/items`, 50 per page, `LoadMore`), relative `?path=` in the page URL, breadcrumbs starting at
+  the link root, thumbnails (`/files/{id}/thumb`), preview dialog and download (`/files/{id}/download`). A preview
+  loads the file from byte 0, so it counts as a download when the link has a download limit.
+- Upload (View + upload: into the current folder; Upload only: drop zone and nothing else, with an antivirus note):
+  drop zone + file picker, one raw `POST …/uploads?name=&path=` at a time over XHR (`publicUpload`, progress, no
+  refresh on 401). Before sending, `uploadProblem` checks each file against `max_file_size` and `upload_bytes_left`
+  minus the bytes already accepted on this page; server errors (`413 too_large` / `share_quota_exceeded`, `429`) show
+  under the file.
+- Names are rendered only as React text.
 
 ## Users
 

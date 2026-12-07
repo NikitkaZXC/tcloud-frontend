@@ -12,6 +12,7 @@ const AccountPage = lazy(() => import('@/pages/account').then((m) => ({ default:
 const DashboardPage = lazy(() => import('@/pages/dashboard').then((m) => ({ default: m.DashboardPage })))
 const RegisterPage = lazy(() => import('@/pages/register').then((m) => ({ default: m.RegisterPage })))
 const SearchPage = lazy(() => import('@/pages/search').then((m) => ({ default: m.SearchPage })))
+const SharePage = lazy(() => import('@/pages/share').then((m) => ({ default: m.SharePage })))
 const SettingsPage = lazy(() => import('@/pages/settings').then((m) => ({ default: m.SettingsPage })))
 const TasksPage = lazy(() => import('@/pages/tasks').then((m) => ({ default: m.TasksPage })))
 const TelegramPage = lazy(() => import('@/pages/telegram').then((m) => ({ default: m.TelegramPage })))
@@ -29,6 +30,14 @@ function AppRoutes() {
         element={
           <Suspense>
             <RegisterPage />
+          </Suspense>
+        }
+      />
+      <Route
+        path="/s/:token"
+        element={
+          <Suspense>
+            <SharePage />
           </Suspense>
         }
       />
