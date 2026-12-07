@@ -128,6 +128,12 @@ flowchart LR
   get `gzip off` in their own `location`. A new streaming backend route must be added to these regexes. The public page
   `/s/<token>` is served as the SPA by `location /` (`try_files $uri /index.html`); `Referrer-Policy: no-referrer`
   keeps the token out of `Referer`.
+- Share tokens in logs: the access log uses `log_format redacted` (the stock `main` fields) with `$loggable_request` and
+  `$loggable_referer` (two `map`s at the top of the template) that replace the path segment after `/s/` and
+  `/api/public/shares/` with `***` (`GET /s/***?path=a`, `/api/public/shares/***/files/...`), like the backend's own
+  logs; other paths are logged unchanged. Limit: the error log cannot be redacted, and an upstream failure on a share
+  call (`error` level: backend down, timeout) prints the full `request:`, `upstream:` and `referrer:`, so treat the
+  container's stderr as secret and revoke a link that leaked there.
 - Security headers live in `docker/security-headers.conf`, included in `server` and in every `location` that has its
   own `add_header` (`/assets/`, `/fonts/`, `/`): an `add_header` in a `location` cancels the ones inherited from
   `server`. Every `add_header` uses `always` (also on 4xx/5xx). The backend sends the same headers, so the same file
