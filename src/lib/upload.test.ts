@@ -157,7 +157,7 @@ describe('chunked upload', () => {
       if (method === 'GET' && url.startsWith('/api/tasks/')) return { status: 200, body: { id: 's1', status: 'queued' } }
       return { status: 404, body: { error: { code: 'upload_session_not_found', message: 'x' } } }
     })
-    const entry = { session_id: 's1', path: 'tcloud/s/big.bin', size: big.size, name: big.name, lastModified: 1, expires_at: '2999-01-01T00:00:00Z', encrypt: true }
+    const entry = { session_id: 's1', user_id: 'u1', path: 'tcloud/s/big.bin', size: big.size, name: big.name, lastModified: 1, expires_at: '2999-01-01T00:00:00Z', encrypt: true }
     expect(await resumeUpload(entry, big, () => {})).toMatchObject({ id: 's1' })
   })
 
@@ -277,10 +277,26 @@ describe('chunked upload', () => {
   })
 
   it('matches a re-picked file by name, size and modification time', () => {
-    const entry = { session_id: 's', path: 'p', size: 3, name: 'a.txt', lastModified: 5, expires_at: '', encrypt: false }
+    const entry = { session_id: 's', user_id: 'u1', path: 'p', size: 3, name: 'a.txt', lastModified: 5, expires_at: '', encrypt: false }
     expect(sameFile(entry, new File(['abc'], 'a.txt', { lastModified: 5 }))).toBe(true)
     expect(sameFile(entry, new File(['abc'], 'a.txt', { lastModified: 6 }))).toBe(false)
     expect(sameFile(entry, new File(['ab'], 'a.txt', { lastModified: 5 }))).toBe(false)
+  })
+
+  it('keeps only the signed-in user sessions and drops untagged ones', async () => {
+    const at = new Date(Date.now() + 60000).toISOString()
+    const own = { session_id: 'a', user_id: 'u1', path: 'p', size: 1, name: 'a', lastModified: 1, expires_at: at, encrypt: false }
+    localStorage.setItem('tcloud.uploads.sessions', JSON.stringify([own, { ...own, session_id: 'b', user_id: 'u2' }, { ...own, session_id: 'old', user_id: undefined }]))
+    vi.resetModules()
+    const fresh = await import('./upload')
+    fresh.claimLocalState('u1')
+    expect(fresh.getPausedSessions()).toEqual([own])
+    expect(JSON.parse(localStorage.getItem('tcloud.uploads.sessions')!)).toEqual([own])
+    fresh.claimLocalState('u1')
+    expect(fresh.getPausedSessions()).toEqual([own])
+    fresh.claimLocalState('u2')
+    expect(fresh.getPausedSessions()).toEqual([])
+    localStorage.clear()
   })
 })
 

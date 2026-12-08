@@ -27,11 +27,19 @@ export const stageLabel = (stage: string) => (TASK_STAGE[stage] ? t(TASK_STAGE[s
 const KEY = 'tcloud.tasks'
 const PENDING_KEY = 'tcloud.tasks.pending'
 const listeners = new Set<() => void>()
+let owner: string | null = null
+
+export const localOwner = () => owner
+
+export const ownedBy = (entry: unknown, user = owner): boolean => {
+  const tag = (entry as { user_id?: unknown } | null)?.user_id
+  return typeof tag === 'string' && (user == null || tag === user)
+}
 
 function read(key: string): string[] {
   try {
     const list = JSON.parse(localStorage.getItem(key) ?? '[]')
-    return Array.isArray(list) ? list.filter((id) => typeof id === 'string') : []
+    return Array.isArray(list) ? list.filter((entry) => ownedBy(entry) && typeof entry.id === 'string').map((entry) => entry.id) : []
   } catch {
     return []
   }
@@ -51,8 +59,8 @@ function write(next: string[], nextPending = pending) {
   ids = next
   pending = nextPending.filter((id) => next.includes(id))
   try {
-    localStorage.setItem(KEY, JSON.stringify(ids))
-    localStorage.setItem(PENDING_KEY, JSON.stringify(pending))
+    localStorage.setItem(KEY, JSON.stringify(ids.map((id) => ({ id, user_id: owner }))))
+    localStorage.setItem(PENDING_KEY, JSON.stringify(pending.map((id) => ({ id, user_id: owner }))))
   } catch {
     return
   } finally {
@@ -130,6 +138,11 @@ export function reportTask(id: string, forget = false) {
 
 export function forgetTask(id: string) {
   write(ids.filter((x) => x !== id))
+}
+
+export function claimTasks(user: string) {
+  owner = user
+  write(read(KEY), read(PENDING_KEY))
 }
 
 export function clearTasks() {

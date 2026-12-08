@@ -2,7 +2,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
 import { ApiError, errorBody, notifyRateLimit, refreshSession, retryAfter, showError, withQuery } from './api'
 import { clearHints, hintTask } from './steps'
-import { clearTasks, trackTask } from './tasks'
+import { claimTasks, clearTasks, localOwner, ownedBy, trackTask } from './tasks'
 import type { SendAs, Task, UploadOptions, UploadSession } from './types'
 
 export interface Sending {
@@ -143,6 +143,7 @@ export async function abortUploads(ms = ABORT_WAIT_MS) {
 
 export interface StoredSession {
   session_id: string
+  user_id: string
   path: string
   size: number
   name: string
@@ -157,7 +158,7 @@ function readSessions(fallback: StoredSession[] = []): StoredSession[] {
   try {
     const raw = localStorage.getItem(SESSIONS_KEY)
     const list = raw == null ? fallback : JSON.parse(raw)
-    return Array.isArray(list) ? list.filter((entry: StoredSession) => Date.parse(entry.expires_at) > Date.now()) : []
+    return Array.isArray(list) ? list.filter((entry: StoredSession) => ownedBy(entry) && Date.parse(entry.expires_at) > Date.now()) : []
   } catch {
     return fallback
   }
@@ -201,6 +202,13 @@ export function forgetLocalUser() {
   setSending([])
   clearTasks()
   clearHints()
+}
+
+export function claimLocalState(user: string) {
+  if (localOwner() === user) return
+  if (localOwner() != null) forgetLocalUser()
+  claimTasks(user)
+  writeSessions(readSessions())
 }
 
 export const getPausedSessions = () => paused
@@ -274,7 +282,7 @@ async function uploadChunked(file: File, options: UploadOptions, onProgress: (lo
     await discardSession(created.session_id)
     throw cancelled()
   }
-  const entry = { session_id: created.session_id, path: created.path, size: file.size, name: file.name, lastModified: file.lastModified, expires_at: created.expires_at, encrypt: options.encrypt }
+  const entry = { session_id: created.session_id, user_id: created.user_id, path: created.path, size: file.size, name: file.name, lastModified: file.lastModified, expires_at: created.expires_at, encrypt: options.encrypt }
   return sendChunks(entry, file, created, onProgress, signal)
 }
 
