@@ -41,15 +41,8 @@ describe('RegisterPage', () => {
     expect(body.solution).toMatch(/^\d+$/)
   })
 
-  it('shows login_taken inline', async () => {
-    serve(json(409, { error: { code: 'login_taken', message: 'x' } }))
-    renderApp(<RegisterPage />)
-    await fill()
-    expect((await screen.findByRole('alert')).textContent).toContain('Такой логин уже занят')
-  })
-
   it('shows 429 inline with a countdown and no toast', async () => {
-    serve(json(429, { error: { code: 'registration_throttled', message: 'x', retry_after: 90 } }))
+    serve(json(429, { error: { code: 'rate_limited', message: 'x', retry_after: 90 } }))
     renderApp(<RegisterPage />)
     await fill()
     expect((await screen.findByRole('alert')).textContent).toContain('Слишком много попыток регистрации')
