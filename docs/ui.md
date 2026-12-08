@@ -56,9 +56,10 @@ flowchart TD
 The challenge is opaque; the solution is a decimal counter. The button shows a busy lamp and «Checking…» while the
 worker runs (~131k hashes at the default difficulty 17); leaving the page aborts it (`AbortController`, the worker is
 terminated). Without `Worker` (tests) the same `solve` runs on the main thread. `crypto.subtle` needs a secure
-context (HTTPS or localhost). Errors are inline, never toasts: `login_taken`, `registration_closed` (503, too many
-pending requests), `registration_throttled` and `rate_limited` (429 with a countdown), `validation_error`,
-`pow_*` after the one automatic retry.
+context (HTTPS or localhost). The backend answers the same `202` for a new login, a taken one and a full approval
+queue, so the page always shows «Request sent» on `202` and never says whether a login exists (no `login_taken`,
+`registration_throttled` or `registration_closed` handling). Errors are inline, never toasts: `rate_limited` (429 with
+a countdown), `validation_error`, `pow_*` after the one automatic retry.
 
 On `/account` the password change form is hidden for root: root's password comes from the backend's `ROOT_PASSWORD`
 (`POST /api/auth/password` answers root with an error).
