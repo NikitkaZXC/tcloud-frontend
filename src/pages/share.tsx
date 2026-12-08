@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { DownloadIcon, EyeIcon, FolderIcon, LockIcon, UploadIcon } from 'lucide-react'
-import { type DragEvent, type FormEvent, useRef, useState } from 'react'
+import { type DragEvent, type FormEvent, type MouseEvent, useRef, useState } from 'react'
+import { toast } from 'sonner'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { LoadMore } from '@/components/folder-view'
 import { Logo, PageTitle } from '@/components/fx'
@@ -10,15 +11,24 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { Progress } from '@/components/ui/progress'
-import { ApiError, errorMessage } from '@/lib/api'
+import { ApiError, errorMessage, retryAfter } from '@/lib/api'
 import { DEFAULT_SORT, listingParams } from '@/lib/files'
-import { filesCount, formatBytes, formatDate } from '@/lib/format'
+import { filesCount, formatBytes, formatDate, formatDuration } from '@/lib/format'
+import { useCountdown } from '@/hooks/use-countdown'
 import { getLang, t } from '@/lib/i18n'
-import { publicDownloadUrl, publicInfo, publicItems, publicThumbUrl, publicUpload, unlockShare, uploadProblem } from '@/lib/shares'
+import { publicDownload, publicDownloadUrl, publicInfo, publicItems, publicThumbUrl, publicUpload, unlockShare, uploadProblem } from '@/lib/shares'
 import type { PublicFile, PublicShare } from '@/lib/types'
 import { AuthError, AuthShell, PasswordInput } from '@/pages/login'
 
 const PAGE = 50
+const PUBLIC_THUMB_RETRIES = 3
+
+function download(token: string, file: PublicFile) {
+  return (event: MouseEvent) => {
+    event.preventDefault()
+    publicDownload(token, file).catch((error) => toast.error(errorMessage(error)))
+  }
+}
 
 export function SharePage() {
   const { token = '' } = useParams()
@@ -39,7 +49,17 @@ export function SharePage() {
 function Unlock({ token }: { token: string }) {
   const client = useQueryClient()
   const [password, setPassword] = useState('')
-  const unlock = useMutation({ mutationFn: () => unlockShare(token, password), onSuccess: () => client.invalidateQueries({ queryKey: ['public-share', token] }) })
+  const [until, setUntil] = useState<number | null>(null)
+  const wait = useCountdown(until)
+  const unlock = useMutation({
+    mutationFn: () => unlockShare(token, password),
+    onMutate: () => setUntil(null),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['public-share', token] }),
+    onError: (error) => {
+      const retry = retryAfter(error)
+      if (retry) setUntil(Date.now() + retry * 1000)
+    },
+  })
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -53,9 +73,9 @@ function Unlock({ token }: { token: string }) {
           <Label htmlFor="share-password">{t('public.password')}</Label>
           <PasswordInput id="share-password" autoComplete="off" maxLength={256} value={password} onChange={(e) => setPassword(e.target.value)} autoFocus required />
         </div>
-        <AuthError error={unlock.error ? errorMessage(unlock.error) : ''} wait={0} />
-        <Button type="submit" size="lg" className="h-11" disabled={unlock.isPending}>
-          <LockIcon /> {t('public.unlock')}
+        <AuthError error={unlock.error ? errorMessage(unlock.error) : ''} wait={wait} />
+        <Button type="submit" size="lg" className="h-11" disabled={unlock.isPending || wait > 0}>
+          <LockIcon /> {wait > 0 ? t('login.wait', { time: formatDuration(wait) }) : t('public.unlock')}
         </Button>
       </form>
     </AuthShell>
@@ -120,7 +140,7 @@ function FileActions({ token, file, onPreview }: { token: string; file: PublicFi
         </Button>
       )}
       <Button variant="ghost" size="icon-sm" asChild>
-        <a href={publicDownloadUrl(token, file.id)} download={file.name} aria-label={t('folder.downloadName', { name: file.name })}>
+        <a href={publicDownloadUrl(token, file.id)} download={file.name} onClick={download(token, file)} aria-label={t('folder.downloadName', { name: file.name })}>
           <DownloadIcon />
         </a>
       </Button>
@@ -133,7 +153,7 @@ function FileCard({ token, file }: { token: string; file: PublicFile }) {
   return (
     <div className="fx-panel flex flex-wrap items-center gap-4 p-4">
       <span className="fx-thumb flex size-24 items-center justify-center overflow-hidden">
-        <Thumb file={file} src={publicThumbUrl(token, file)} iconClassName="size-8" />
+        <Thumb file={file} src={publicThumbUrl(token, file)} retries={PUBLIC_THUMB_RETRIES} iconClassName="size-8" />
       </span>
       <div className="grid min-w-0 flex-1 gap-1">
         <p className="truncate">{file.name}</p>
@@ -148,7 +168,7 @@ function FileCard({ token, file }: { token: string; file: PublicFile }) {
           </Button>
         )}
         <Button asChild>
-          <a href={publicDownloadUrl(token, file.id)} download={file.name}>
+          <a href={publicDownloadUrl(token, file.id)} download={file.name} onClick={download(token, file)}>
             <DownloadIcon /> {t('common.download')}
           </a>
         </Button>
@@ -232,7 +252,7 @@ function Browser({ token, name, upload }: { token: string; name: string; upload:
             ) : (
               <li key={`f${item.id}`} className="flex items-center gap-3 px-3 py-2">
                 <span className="fx-mini flex size-8 shrink-0 items-center justify-center overflow-hidden">
-                  <Thumb file={item} src={publicThumbUrl(token, item)} iconClassName="size-4" />
+                  <Thumb file={item} src={publicThumbUrl(token, item)} retries={PUBLIC_THUMB_RETRIES} iconClassName="size-4" />
                 </span>
                 <span className="min-w-0 flex-1 truncate" title={item.name}>
                   {item.name}

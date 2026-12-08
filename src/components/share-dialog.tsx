@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useAction } from '@/hooks/use-action'
+import { useMe } from '@/hooks/use-me'
 import { useStorages } from '@/hooks/use-storages'
 import { api, ApiError, errorMessage } from '@/lib/api'
 import { copy } from '@/lib/clipboard'
@@ -19,6 +20,7 @@ import { formatBytes, formatDate } from '@/lib/format'
 import { type Key, t } from '@/lib/i18n'
 import { humanPath } from '@/lib/names'
 import {
+  canShare,
   closeShares,
   createShare,
   deleteShare,
@@ -30,6 +32,7 @@ import {
   type ShareTarget,
   modeOf,
   myShares,
+  PASSWORD_MIN,
   type Preset,
   PRESET_LABELS,
   PRESETS,
@@ -70,7 +73,7 @@ function LinkFields({ form, onChange, mode, hasPassword }: { form: LinkForm; onC
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       <Field label={t('shares.label')} value={form.label} onChange={set('label')} maxLength={200} />
-      <Field label={t(hasPassword ? 'shares.newPassword' : 'shares.password')} type="password" autoComplete="new-password" value={form.password} onChange={set('password')} maxLength={256} disabled={form.dropPassword} />
+      <Field label={t(hasPassword ? 'shares.newPassword' : 'shares.password')} type="password" autoComplete="new-password" value={form.password} onChange={set('password')} minLength={PASSWORD_MIN} maxLength={256} disabled={form.dropPassword} />
       <Field label={t('shares.expires')} type="datetime-local" value={form.expires} onChange={set('expires')} />
       {mode !== 'view' && (
         <>
@@ -94,6 +97,7 @@ const limit = (used: number, max: number | null) => ({ used: formatBytes(used), 
 
 export function LinkRow({ link, showTarget }: { link: ShareLink; showTarget?: boolean }) {
   const storages = useStorages().data ?? []
+  const editable = canShare(useMe().data)
   const [editing, setEditing] = useState<LinkForm | null>(null)
   const mode = modeOf(link)
   const name = link.label ?? t('shares.untitled')
@@ -110,9 +114,11 @@ export function LinkRow({ link, showTarget }: { link: ShareLink; showTarget?: bo
       <div className="flex flex-wrap items-center gap-2">
         <span className="min-w-0 flex-1 truncate">{name}</span>
         <Badge variant="secondary">{t(MODE_LABELS[mode])}</Badge>
-        <Button variant="ghost" size="icon-sm" aria-label={t('shares.edit')} aria-expanded={!!editing} onClick={() => setEditing(editing ? null : formOf(link))}>
-          <PencilIcon />
-        </Button>
+        {editable && (
+          <Button variant="ghost" size="icon-sm" aria-label={t('shares.edit')} aria-expanded={!!editing} onClick={() => setEditing(editing ? null : formOf(link))}>
+            <PencilIcon />
+          </Button>
+        )}
         <Confirm title={t('shares.revokeQ', { name })} description={t('shares.revokeHint')} action={t('shares.revokeAction')} onConfirm={() => revoke.mutate()}>
           <Button variant="ghost" size="icon-sm" aria-label={t('shares.revoke')}>
             <Trash2Icon />
@@ -254,6 +260,7 @@ export function CloseAccess({ storageId, target, name }: { storageId: string; ta
 export function ShareDialog({ storageId, target, name, root = false, open, onOpenChange }: { storageId: string; target: ShareTarget; name: string; root?: boolean; open: boolean; onOpenChange: (open: boolean) => void }) {
   const [token, setToken] = useState<string | null>(null)
   const links = useQuery({ queryKey: sharesKey(storageId, target), queryFn: () => storageShares(storageId, target), enabled: open })
+  const allowed = canShare(useMe().data)
 
   function change(next: boolean) {
     if (!next) setToken(null)
@@ -278,7 +285,7 @@ export function ShareDialog({ storageId, target, name, root = false, open, onOpe
               ))}
             </ul>
           )}
-          <CreateLink target={target} fileOnly={!('path' in target)} onCreated={setToken} />
+          {allowed ? <CreateLink target={target} fileOnly={!('path' in target)} onCreated={setToken} /> : <p className="text-xs text-muted-foreground">{t('shares.notAllowed')}</p>}
         </section>
         {'path' in target && (
           <section aria-label={t('shares.people')} className="border-t pt-4">

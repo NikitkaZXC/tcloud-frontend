@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { json } from '@/test-utils'
 import { ApiError } from './api'
 import {
+  canShare,
   closeShares,
   createShare,
   deleteShare,
@@ -47,6 +48,16 @@ const link = {
 } as ShareLink
 
 const calls = (fetch: ReturnType<typeof vi.fn>) => fetch.mock.calls.map(([url, init]) => [init.method, url, init.body ? JSON.parse(init.body as string) : undefined])
+
+describe('can share', () => {
+  it('allows admins and root always and users only with can_share', () => {
+    expect(canShare({ role: 'admin', can_share: false })).toBe(true)
+    expect(canShare({ role: 'root', can_share: false })).toBe(true)
+    expect(canShare({ role: 'user', can_share: true })).toBe(true)
+    expect(canShare({ role: 'user', can_share: false })).toBe(false)
+    expect(canShare(undefined)).toBe(false)
+  })
+})
 
 describe('presets and modes', () => {
   it('maps grant presets to flags and back', () => {

@@ -301,6 +301,11 @@ upload", so sending again does not create a second channel.
 `storage.owner_id === me.id`, the backend still answers `403`. Logic in `lib/shares.ts`; backend contract in
 `tcloud-backend/docs/flows/shares.md`.
 
+Creating and editing public links needs `can_share` (`canShare(me)`: admins and root always, users only with
+`can_share` from `/users/me`); without it the dialog hides «New link» and the edit pencil, shows a hint, and still
+lets the user revoke existing links and manage people (`403 share_not_allowed` is mapped in case the flag changes
+meanwhile). Passwords of new or changed links take 8–256 characters (`minLength`/`maxLength` on the field).
+
 - **Public links**: `GET /api/storages/{id}/shares?path=` (exactly this folder, the storage path = storage links) or
   `?file_id=`. Each row: label, mode, expiry, password yes/no, uploaded/limit, per-file cap,
   creator; edit (inline form → `PATCH /api/shares/{id}`: label, new password or «Remove password», expiry, the limits of
@@ -325,22 +330,29 @@ and every call uses `request(..., {retry: false})` so a visitor's own session is
 
 - `GET /api/public/shares/{token}` → `401 share_password_required` shows a password form (`POST …/unlock`; the
   `share_unlock` cookie is HttpOnly and handled by the browser, the password goes only in the JSON body); any `404`
-  shows one "link not found or expired" panel.
+  shows one "link not found or expired" panel. Wrong passwords back off on the server: `429 rate_limited` with
+  `retry_after` shows the error with a countdown and disables «Open» until it ends (`useCountdown`).
+- Downloads and thumbnails of one link are capped (`429 rate_limited`, `retry_after` 5): «Download» first probes the
+  URL with `Range: bytes=0-0` (`publicDownload`) and on an error shows a toast instead of a broken browser download, then
+  starts the real download through a hidden `<a download>`; thumbnails retry `PUBLIC_THUMB_RETRIES` (3) times
+  `THUMB_RETRY_MS` (5 s) apart (`Thumb` `retries`, `&r=<n>`) before falling back to the kind icon.
 - File link: thumbnail, size, «Preview» (media) and «Download».
 - View: paged listing (`/items`, 50 per page, `LoadMore`), relative `?path=` in the page URL, breadcrumbs starting at
   the link root, thumbnails (`/files/{id}/thumb`), preview dialog and download (`/files/{id}/download`).
 - Upload (View + upload: into the current folder; Upload only: drop zone and nothing else, with an antivirus note):
   drop zone + file picker, one raw `POST …/uploads?name=&path=` at a time over XHR (`publicUpload`, progress, no
   refresh on 401). Before sending, `uploadProblem` checks each file against `max_file_size` and `upload_bytes_left`
-  minus the bytes already accepted on this page; server errors (`413 too_large` / `share_quota_exceeded`, `429`) show
-  under the file.
+  minus the bytes already accepted on this page; server errors (`413 too_large` / `share_quota_exceeded`, `429`,
+  `429 send_quota_exceeded` = the link creator's Telegram send quota, with its window and retry time) show under the file.
 - Names are rendered only as React text.
 
 ## Users
 
 `/users` (admin/root): «Requests» at the top lists self-registered accounts waiting for approval (`pending` in
 `GET /api/users`, filtered on the client): login, request date, «Approve» (`POST /api/users/{id}/approve`) and
-«Reject» (confirmation, `DELETE /api/users/{id}`, frees the login); both invalidate `users` and `user`. Pending users
+«Reject» (confirmation, `DELETE /api/users/{id}`, frees the login); both invalidate `users` and `user`. Each request row
+has «Can create public links» (sent as `{can_share}` in the approve body, off by default); on `/users/:id` the same
+switch (`PATCH /api/users/{id}` `{can_share}`) shows for `user` accounts (admins and root may always share). Pending users
 carry a «pending» badge in the table and on `/users/:id`.
 
 ## Read and write lamps

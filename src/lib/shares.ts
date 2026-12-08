@@ -1,8 +1,8 @@
-import { api, request, withQuery } from './api'
+import { api, request, toError, withQuery } from './api'
 import { formatBytes } from './format'
 import { type Key, t } from './i18n'
 import { call } from './upload'
-import type { Grant, PublicListing, PublicShare, ShareClosed, ShareCreated, ShareLink } from './types'
+import type { Grant, Me, PublicListing, PublicShare, ShareClosed, ShareCreated, ShareLink } from './types'
 
 export type ShareMode = 'view' | 'upload' | 'both'
 export type ShareTarget = { path: string } | { file_id: string }
@@ -33,6 +33,10 @@ export const PRESET_LABELS: Record<Preset, Key> = { view: 'shares.presetView', u
 export function presetOf(grant: GrantRights): Preset | null {
   return (Object.keys(PRESETS) as Preset[]).find((key) => (['can_read', 'can_upload', 'can_delete'] as const).every((flag) => PRESETS[key][flag] === grant[flag])) ?? null
 }
+
+export const canShare = (me: Pick<Me, 'role' | 'can_share'> | undefined) => me?.role === 'root' || me?.role === 'admin' || !!me?.can_share
+
+export const PASSWORD_MIN = 8
 
 export const shareUrl = (token: string) => `${location.origin}/s/${token}`
 
@@ -95,6 +99,15 @@ export const publicItems = (token: string, query: Record<string, string | number
 export const publicDownloadUrl = (token: string, id: string) => `/api${base(token)}/files/${id}/download`
 export const publicThumbUrl = (token: string, file: { id: string; kind: string; updated_at: string }) =>
   file.kind === 'audio' ? null : `/api${base(token)}/files/${file.id}/thumb?v=${encodeURIComponent(file.updated_at)}`
+
+export async function publicDownload(token: string, file: { id: string; name: string }) {
+  const url = publicDownloadUrl(token, file.id)
+  const probe = await fetch(url, { credentials: 'same-origin', headers: { Range: 'bytes=0-0' } })
+  if (!probe.ok) throw await toError(probe)
+  await probe.body?.cancel()
+  const anchor = Object.assign(document.createElement('a'), { href: url, download: file.name })
+  anchor.click()
+}
 
 export function publicUpload(token: string, file: File, path: string, onProgress: (loaded: number) => void, signal?: AbortSignal) {
   return call<{ status: 'accepted'; size: number }>('POST', withQuery(`/api${base(token)}/uploads`, { name: file.name, path: path || undefined }), file, onProgress, signal, false)
