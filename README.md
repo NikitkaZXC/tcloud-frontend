@@ -61,7 +61,7 @@ Development needs only Docker and a running backend: Vite runs in a `node:26-alp
 
 ```bash
 (cd ../tcloud-backend && make dev-up-all)   # API on 127.0.0.1:8000
-make dev                                    # http://localhost:5173 with HMR, /api → host.docker.internal:8000 (API_URL=... to change)
+make dev                                    # http://localhost:5173 with HMR, /api, /dav/ → host.docker.internal:8000 (API_URL=... to change)
 ```
 
 Sign in as a tcloud user (root: `ROOT_LOGIN` / `ROOT_PASSWORD` from the backend `.env`).

@@ -60,7 +60,7 @@ flowchart LR
 
 ```bash
 (cd ../tcloud-backend && make dev-up-all)   # API на 127.0.0.1:8000
-make dev                                    # http://localhost:5173 с HMR, /api → host.docker.internal:8000 (API_URL=... чтобы сменить)
+make dev                                    # http://localhost:5173 с HMR, /api, /dav/ → host.docker.internal:8000 (API_URL=... чтобы сменить)
 ```
 
 Вход — пользователем tcloud (root: `ROOT_LOGIN` / `ROOT_PASSWORD` из `.env` бэкенда).
