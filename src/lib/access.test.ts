@@ -30,6 +30,7 @@ describe('access', () => {
     const link = { ...user, kind: 'link' as const, user: null, can_upload: true, link: { label: null } as AccessEntry['link'] }
     expect(whoText(link)).toBe('Без названия')
     expect(rightsText(link)).toBe('Просмотр и загрузка')
+    expect(whoText({ ...user, kind: 'invitation', user: null, invitation: { id: 'i1', login: 'eve', expires_at: '' } })).toBe('eve — приглашён')
   })
 
   it('calls the access and revoke routes', async () => {
@@ -38,6 +39,7 @@ describe('access', () => {
     await storageAccess('s1', 'tcloud/s1/docs')
     await revokeAccess('s1', { kind: 'user', id: 'g1' })
     await revokeAccess('s1', { kind: 'link', id: 'l1' })
-    expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/api/storages/s1/access?path=tcloud%2Fs1%2Fdocs', '/api/storages/s1/grants/g1', '/api/shares/l1'])
+    await revokeAccess('s1', { kind: 'invitation', id: 'i1' })
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/api/storages/s1/access?path=tcloud%2Fs1%2Fdocs', '/api/storages/s1/grants/g1', '/api/shares/l1', '/api/storages/s1/invitations/i1'])
   })
 })

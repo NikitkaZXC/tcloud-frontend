@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { LinkIcon, ShieldIcon, Trash2Icon, UsersIcon } from 'lucide-react'
+import { LinkIcon, MailIcon, ShieldIcon, Trash2Icon, UsersIcon } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { Confirm } from '@/components/confirm'
 import { Badge } from '@/components/ui/badge'
@@ -11,6 +11,9 @@ import { errorMessage } from '@/lib/api'
 import { t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import type { Access, AccessEntry, AccessMark } from '@/lib/types'
+
+const REVOKED = { user: 'user.revoked', link: 'shares.revoked', invitation: 'invitations.revoked' } as const
+const REVOKE_HINT = { user: 'access.revokeUserHint', link: 'shares.revokeHint', invitation: 'invitations.revokeHint' } as const
 
 const markClass = (mark: AccessMark) => cn('size-3.5', mark === 'self' ? 'text-primary' : 'text-muted-foreground opacity-60')
 const markText = (kind: 'people' | 'links', mark: AccessMark) => t(`access.${kind}.${mark}`)
@@ -39,15 +42,15 @@ export function AccessButton({ onOpen, label = true }: { onOpen: () => void; lab
 }
 
 function Row({ storageId, entry, storage, onGo }: { storageId: string; entry: AccessEntry; storage: string; onGo: (path: string) => void }) {
-  const revoke = useAction(() => revokeAccess(storageId, entry), { invalidate: [...ACCESS_CHANGED, ['shares'], ['my-shares'], ['storage-grants', storageId]], success: t(entry.kind === 'user' ? 'user.revoked' : 'shares.revoked') })
+  const revoke = useAction(() => revokeAccess(storageId, entry), { invalidate: [...ACCESS_CHANGED, ['shares'], ['my-shares'], ['storage-grants', storageId]], success: t(REVOKED[entry.kind]) })
   const who = whoText(entry)
   return (
     <li className="grid gap-1 py-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
-        {entry.kind === 'user' ? <UsersIcon className="size-4 text-primary" aria-hidden /> : <LinkIcon className="size-4 text-primary" aria-hidden />}
+        {entry.kind === 'link' ? <LinkIcon className="size-4 text-primary" aria-hidden /> : entry.kind === 'invitation' ? <MailIcon className="size-4 text-muted-foreground" aria-hidden /> : <UsersIcon className="size-4 text-primary" aria-hidden />}
         <span className="min-w-0 flex-1 truncate">{who}</span>
         <Badge variant="secondary">{rightsText(entry)}</Badge>
-        <Confirm title={t('access.revokeQ', { name: who })} description={t(entry.kind === 'user' ? 'access.revokeUserHint' : 'shares.revokeHint')} action={t('shares.revokeAction')} onConfirm={() => revoke.mutate()}>
+        <Confirm title={t('access.revokeQ', { name: who })} description={t(REVOKE_HINT[entry.kind])} action={t('shares.revokeAction')} onConfirm={() => revoke.mutate()}>
           <Button variant="ghost" size="icon-sm" aria-label={t('access.revoke', { name: who })} disabled={revoke.isPending}>
             <Trash2Icon />
           </Button>

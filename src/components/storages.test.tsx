@@ -142,19 +142,25 @@ describe('StorageList actions', () => {
 describe('ShareStorage', () => {
   const grant = { id: 'g1', storage_id: 's1', folder: 'docs', path: 'tcloud/s1/docs', recursive: true, can_read: true, can_upload: false, can_delete: false, user_id: 'u2', login: 'bob' }
 
-  it('lists, adds and revokes grants of the storage', async () => {
+  it('lists grants, sends invitations, edits and revokes grants of the storage', async () => {
     let grants = [grant]
+    let invitations: unknown[] = []
     const fetch = vi.fn(async (url: string, init: RequestInit) => {
       if (init.method === 'PUT') {
-        const added = { ...grant, id: 'g2', login: 'carol', ...JSON.parse(init.body as string) }
-        grants = [...grants, added]
-        return json(200, added)
+        const added = { status: 'invited', id: 'i1', storage_id: 's1', folder: 'photos', path: 'tcloud/s1/photos', login: 'carol', recursive: true, can_read: true, can_upload: false, can_delete: false, expires_at: '2027-01-01T00:00:00Z', inviter_login: null }
+        invitations = [added]
+        return json(202, added)
+      }
+      if (init.method === 'PATCH') {
+        grants = grants.map((g) => ({ ...g, ...JSON.parse(init.body as string) }))
+        return json(200, grants[0])
       }
       if (init.method === 'DELETE') {
         grants = grants.filter((g) => !url.endsWith(g.id))
+        invitations = invitations.filter(() => !url.endsWith('/i1'))
         return new Response(null, { status: 204 })
       }
-      return json(200, url === '/api/storages/s1/grants' ? grants : [])
+      return json(200, url === '/api/storages/s1/grants' ? grants : url === '/api/storages/s1/invitations' ? invitations : [])
     })
     vi.stubGlobal('fetch', fetch)
     renderApp(<ShareStorage storage={storage} />)
@@ -163,8 +169,14 @@ describe('ShareStorage', () => {
     expect(await screen.findByText('bob')).toBeTruthy()
     await user.type(screen.getByLabelText('Логин пользователя'), 'carol')
     await user.type(screen.getByLabelText('Папка (пусто — всё хранилище)'), '/photos/')
-    await user.click(screen.getByRole('button', { name: 'Выдать доступ' }))
+    await user.click(screen.getByRole('button', { name: 'Пригласить' }))
     expect(await screen.findByText('carol')).toBeTruthy()
+    expect(toast.success).toHaveBeenCalledWith('Приглашение отправлено')
+    expect(screen.getByText('приглашён')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Отозвать приглашение carol' }))
+    await waitFor(() => expect(screen.queryByText('carol')).toBeNull())
+    await user.click(screen.getAllByRole('button', { name: 'Редактирование' })[0])
+    await waitFor(() => expect(bodies(fetch).find(([method]) => method === 'PATCH')).toEqual(['PATCH', '/api/storages/s1/grants/g1', { recursive: true, can_read: true, can_upload: true, can_delete: true }]))
     expect(bodies(fetch).find(([method]) => method === 'PUT')).toEqual([
       'PUT',
       '/api/storages/s1/grants',
@@ -175,16 +187,23 @@ describe('ShareStorage', () => {
     expect(bodies(fetch).some(([method, url]) => method === 'DELETE' && url === '/api/storages/s1/grants/g1')).toBe(true)
   })
 
-  it.each([
-    ['user_not_found', 404, 'Нет активного пользователя с таким логином'],
-    ['storage_mismatch', 422, 'Папка не из этого хранилища'],
-  ])('maps %s', async (code, status, text) => {
-    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => (init.method === 'PUT' ? json(status, { error: { code, message: 'x' } }) : json(200, []))))
+  it('maps storage_mismatch', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => (init.method === 'PUT' ? json(422, { error: { code: 'storage_mismatch', message: 'x' } }) : json(200, []))))
     renderApp(<ShareStorage storage={storage} />)
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Поделиться' }))
     await user.type(screen.getByLabelText('Логин пользователя'), 'ghost')
-    await user.click(screen.getByRole('button', { name: 'Выдать доступ' }))
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(text))
+    await user.click(screen.getByRole('button', { name: 'Пригласить' }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Папка не из этого хранилища'))
+  })
+
+  it('explains the hourly invitation limit inline', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => (init.method === 'PUT' ? json(429, { error: { code: 'rate_limited', message: 'x', retry_after: 60 } }) : json(200, []))))
+    renderApp(<ShareStorage storage={storage} />)
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Поделиться' }))
+    await user.type(screen.getByLabelText('Логин пользователя'), 'ghost')
+    await user.click(screen.getByRole('button', { name: 'Пригласить' }))
+    expect(await screen.findByText(/не больше 20 в час/)).toBeTruthy()
   })
 })
