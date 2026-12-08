@@ -46,6 +46,7 @@ Pages (`src/App.tsx`): `/login`, `/register`, `/dashboard`, `/files` (storages; 
 | `GET/POST /users`, `POST /users/{id}/approve`, `/users/{id}/grants`, `/users/{id}/api-keys` | users, sign-up approval, grants, keys |
 | `GET/PUT /storages/{id}/grants`, `DELETE /storages/{id}/grants/{grant_id}` | storage owners share their storages |
 | `POST/GET /shares`, `PATCH/DELETE /shares/{id}`, `POST /shares/close`, `GET /storages/{id}/shares` | public share links, close access |
+| `GET /storages/{id}/access?path=` | who has access to a storage or folder (access panel) |
 | `GET /public/shares/{token}` (+ `/unlock`, `/items`, `/files/{id}/download\|thumb`, `/uploads`) | the public `/s/:token` page |
 | `GET /telegram`, `POST /telegram/{session}/qr\|code\|sign-in\|password\|logout` | sign-in for the three Telegram sessions |
 

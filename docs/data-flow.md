@@ -28,7 +28,8 @@ Every request goes through `api.*` (`src/lib/api.ts`). The `QueryClient` default
 | `['user', id]` | `GET /users/{id}` | `pages/user.tsx` | |
 | `['grants', userId]` | `GET /users/{id}/grants` | `pages/user.tsx` | |
 | `['storage-grants', storageId]` | `GET /storages/{id}/grants` | `components/share-dialog.tsx` (`ShareDialog` → people panel) | owner or admin, only while the dialog is open; `PUT`/`DELETE` and «Close access» invalidate it |
-| `['shares', storageId, target]` (`sharesKey`) | `GET /storages/{id}/shares?path=` or `?file_id=` | `components/share-dialog.tsx` (`ShareDialog`) | only while the dialog is open; create/edit/revoke/close invalidate `shares` and `my-shares` |
+| `['shares', storageId, target]` (`sharesKey`) | `GET /storages/{id}/shares?path=` or `?file_id=` | `components/share-dialog.tsx` (`ShareDialog`) | only while the dialog is open; create/edit/revoke/close invalidate `shares`, `my-shares` and `ACCESS_CHANGED` |
+| `['access', storageId, path]` (`accessKey`) | `GET /storages/{id}/access?path=` | `components/access.tsx` (`AccessDialog`) | owner, admin, root; only while the panel is open; revoke, share and grant changes invalidate `access`, `folder` and `storages` (`ACCESS_CHANGED`) |
 | `['my-shares']` | `GET /shares` | `components/share-dialog.tsx` (`MyLinks`) on `/account` | links the user created |
 | `['public-share', token]` | `GET /public/shares/{token}` | `pages/share.tsx` | `retry: false`; `401 share_password_required` → password form, unlock invalidates it; any `404` → "link not found or expired" |
 | `['public-items', token, path, params]` | `GET /public/shares/{token}/items` | `pages/share.tsx` (`useInfiniteQuery`) | 50 per page, default sort, `path` relative to the link root (`?path=` in the page URL); a successful upload invalidates it |
@@ -65,6 +66,9 @@ flowchart LR
         key["POST/DELETE api-keys"]
         upSess["DELETE /uploads/sessions/{id}"]
     end
+    subgraph shr["Sharing (share-dialog.tsx, access.tsx)"]
+        share["links: create/edit/revoke/close<br/>storage grants: PUT/DELETE"]
+    end
     subgraph acc["Account and Telegram"]
         pwd["POST /auth/password"]
         sess["DELETE /auth/sessions(/{id})"]
@@ -85,6 +89,7 @@ flowchart LR
     uPatch --> kUser["user, id"]
     uDel --> kUsers
     grant --> kGrants["grants, id"]
+    share --> kShare["shares, my-shares, storage-grants,<br/>access, folder, storages"]
     key --> kKeys["api-keys, id"]
     upSess --> kUpSess["upload-sessions, id"]
     pwd --> kSessions["sessions"]

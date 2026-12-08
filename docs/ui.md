@@ -294,7 +294,8 @@ shows a small preview (object URL, revoked on change and unmount), the file name
 closes and the list refreshes at once, and a photo error gets its own toast "Storage saved, but the photo failed to
 upload", so sending again does not create a second channel.
 
-«Sharing» (`ShareStorage`, people icon) opens the share dialog for the whole storage (see below).
+«Share» (`ShareStorage`, share icon) opens the share dialog for the whole storage, «Access» (`StorageAccess`, shield
+icon, plus the access marks) the access panel of the storage (see below).
 
 ## Sharing
 
@@ -318,7 +319,28 @@ upload", so sending again does not create a second channel.
   `PUT` on the same folder replaces the grant). The user page keeps the raw checkboxes (`GrantFlags`).
 - **Close access**: destructive confirm → `POST /api/shares/close` (`{path}`: every link and every user grant on this
   folder and below; `{file_id}`: the file's links) → toast with the counts.
-- **My links** card on `/account`: `GET /api/shares` (links the user created) with the same rows.
+- **My links** card on `/account`: `GET /api/shares` (links the user created on storages they still manage) with the same rows.
+
+### Who has access
+
+Only the storage owner, admins and root get `access` (`{people, links}`, each `self` | `inside` | `null`) on
+`GET /api/folders` items and `GET /api/storages` items; for everyone else it is `null` and nothing renders.
+`AccessMarks` (`components/access.tsx`) shows a people icon (grants) and a link icon (public links): bright
+(`text-primary`) = the item itself is shared (`self`), dim = something inside it is (`inside`). Folders get both,
+files only links (`people` is always `null`), storage cards both. Clicking the marks opens the access panel: for a
+folder or storage card that folder/storage, for a file the current folder.
+
+`AccessDialog` («Access», shield button in the folder toolbar next to «Share» and on storage cards) →
+`GET /api/storages/{id}/access?path=` (query `['access', storageId, path]`, only while open): a flat list, one row per
+user grant or active link: who (login / link label), rights (preset or flags, link mode; «folder files only» for a
+non-recursive grant), the target type and its relation to the opened folder: «this folder» / «this storage» (`self`),
+«nested: <path>» (`inside`), «inherited from <path>» (`above`; the storage name for the root). Clicking the relation
+navigates to that folder (a file entry → its folder). Revoke (confirm): users → `DELETE /api/storages/{id}/grants/{id}`,
+links → `DELETE /api/shares/{id}`. Every grant/link change (here, in `ShareDialog`, «Close access») invalidates
+`folder`, `storages` and `access` (`ACCESS_CHANGED` in `lib/access.ts`) so the marks update.
+
+Default deny (backend): a file id the caller cannot read answers `404 file_not_found` (shown as «File not found»), not
+`403`; tasks whose file the caller can no longer see come with `file: null`.
 
 ### Public page `/s/:token`
 

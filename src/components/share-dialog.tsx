@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useAction } from '@/hooks/use-action'
 import { useStorages } from '@/hooks/use-storages'
+import { ACCESS_CHANGED } from '@/lib/access'
 import { api, ApiError, errorMessage } from '@/lib/api'
 import { copy } from '@/lib/clipboard'
 import { formatBytes, formatDate } from '@/lib/format'
@@ -40,7 +41,7 @@ import {
 } from '@/lib/shares'
 import type { ShareClosed, ShareLink, StorageGrant } from '@/lib/types'
 
-const CHANGED = [['shares'], ['my-shares']]
+const CHANGED = [['shares'], ['my-shares'], ...ACCESS_CHANGED]
 
 function Field({ label, ...props }: { label: string } & ComponentProps<typeof Input>) {
   const id = useId()
@@ -202,7 +203,7 @@ function People({ storageId, base, root }: { storageId: string; base: string; ro
   const put = useAction(
     () => api.put<StorageGrant>(`/storages/${storageId}/grants`, { login, path: [base, folder.replace(/^\/+|\/+$/g, '')].filter(Boolean).join('/'), recursive: true, ...PRESETS[preset] }),
     {
-      invalidate: [key],
+      invalidate: [key, ...ACCESS_CHANGED],
       success: t('user.granted'),
       onSuccess: () => {
         setLogin('')
@@ -211,7 +212,7 @@ function People({ storageId, base, root }: { storageId: string; base: string; ro
       describe: (error) => (error instanceof ApiError && error.code === 'user_not_found' ? t('share.userNotFound') : errorMessage(error)),
     },
   )
-  const revoke = useAction((grant: StorageGrant) => api.del(`/storages/${storageId}/grants/${grant.id}`), { invalidate: [key], success: t('user.revoked') })
+  const revoke = useAction((grant: StorageGrant) => api.del(`/storages/${storageId}/grants/${grant.id}`), { invalidate: [key, ...ACCESS_CHANGED], success: t('user.revoked') })
 
   function submit(event: FormEvent) {
     event.preventDefault()
