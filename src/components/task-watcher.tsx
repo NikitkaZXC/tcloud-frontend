@@ -8,7 +8,7 @@ import { markRead } from '@/lib/reads'
 import { useStorages } from '@/hooks/use-storages'
 import { TASK_EVENT } from '@/lib/features'
 import { taskTitle } from '@/lib/names'
-import { forgetTasks, isPending, reportTask, taskFolders, useTrackedTasks } from '@/lib/tasks'
+import { forgetTasks, isPending, refreshFolders, reportTask, taskFolders, useTrackedTasks } from '@/lib/tasks'
 import { parentPath } from '@/lib/format'
 import { getPausedSessions, useSending } from '@/lib/upload'
 import { t } from '@/lib/i18n'
@@ -54,13 +54,13 @@ export function TaskWatcher() {
       window.dispatchEvent(new CustomEvent(TASK_EVENT, { detail: task.status }))
       const name = taskTitle(task, storages.data ?? []).name
       if (task.status === 'done' && task.archive) {
-        const { id, path } = task
+        const { id } = task
         toast.success(t('watcher.archiveReady', { name }), {
           duration: 30000,
           action: {
             label: t('common.download'),
             onClick: () => {
-              markRead(path)
+              markRead()
               location.assign(`/api/tasks/${id}/archive`)
             },
           },
@@ -70,14 +70,10 @@ export function TaskWatcher() {
     }
     if (!finished.length) return
     queryClient.invalidateQueries({ queryKey: ['task-counts'] })
-    const folders = taskFolders(finished)
-    if (!folders.length) return
-    folders.forEach((folder) => queryClient.invalidateQueries({ queryKey: ['folder', folder] }))
-    queryClient.invalidateQueries({ queryKey: ['storages'] })
-    queryClient.invalidateQueries({ queryKey: ['account'] })
-    queryClient.invalidateQueries({ queryKey: ['activity'] })
-    queryClient.invalidateQueries({ queryKey: ['search'] })
-    queryClient.invalidateQueries({ queryKey: ['mimes'] })
+    refreshFolders(taskFolders(finished), (folders) => {
+      folders.forEach((folder) => queryClient.invalidateQueries({ queryKey: ['folder', folder] }))
+      for (const key of ['storages', 'account', 'activity', 'search', 'mimes']) queryClient.invalidateQueries({ queryKey: [key] })
+    })
   }, [ids, results, queryClient, storages.data])
 
   return null

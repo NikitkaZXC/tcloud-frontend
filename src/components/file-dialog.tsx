@@ -16,7 +16,7 @@ const PREVIEW = ['photo', 'animation', 'video', 'audio']
 function Preview({ file }: { file: TFile }) {
   const src = downloadUrl(file)
   useEffect(() => {
-    if (PREVIEW.includes(file.kind)) markRead(file.path)
+    if (PREVIEW.includes(file.kind)) markRead()
   }, [file])
   if (file.kind === 'photo' || file.kind === 'animation') {
     if (file.mime.startsWith('video/')) return <video src={src} autoPlay loop muted className="max-h-96 w-full rounded-md" />
@@ -66,7 +66,7 @@ export function FileDialog({ file, onClose }: { file: TFile | null; onClose: () 
             </dl>
             <div className="flex flex-wrap gap-2">
               <Button asChild>
-                <a href={downloadUrl(file)} download={file.name} onClick={() => markRead(file.path)}>
+                <a href={downloadUrl(file)} download={file.name} onClick={() => markRead()}>
                   <DownloadIcon /> {t('common.download')}
                 </a>
               </Button>

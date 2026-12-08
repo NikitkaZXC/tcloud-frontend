@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from './api'
 import { setLang } from './i18n'
 import type { Task } from './types'
-import { capTasks, forgetTask, isPending, pollInterval, reportTask, taskFolders, taskFraction, taskLoader, trackTask, waitingText, warningText } from './tasks'
+import { capTasks, forgetTask, isPending, pollInterval, REFRESH_MS, refreshFolders, reportTask, taskFolders, taskFraction, taskLoader, trackTask, waitingText, warningText } from './tasks'
 
 describe('task progress', () => {
   it('reads the backend percent as a fraction', () => {
@@ -47,6 +47,26 @@ describe('task folders', () => {
       ]),
     ).toEqual(['/s1/a/b', '/s1/a', '/s1', '/s2'])
     expect(taskFolders([{ path: '/s1/a/x.txt', archive: null, file: null } as Task])).toEqual(['/s1/a', '/s1'])
+  })
+})
+
+describe('folder refresh', () => {
+  it('batches finished uploads into one refresh per window', () => {
+    vi.useFakeTimers()
+    const flush = vi.fn()
+    refreshFolders(['/s1/a', '/s1'], flush)
+    refreshFolders(['/s1/a', '/s1'], flush)
+    refreshFolders(['/s2'], flush)
+    refreshFolders([], flush)
+    vi.advanceTimersByTime(REFRESH_MS - 1)
+    expect(flush).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(flush).toHaveBeenCalledOnce()
+    expect(flush).toHaveBeenCalledWith(['/s1/a', '/s1', '/s2'])
+    refreshFolders(['/s3'], flush)
+    vi.advanceTimersByTime(REFRESH_MS)
+    expect(flush).toHaveBeenLastCalledWith(['/s3'])
+    vi.useRealTimers()
   })
 })
 

@@ -117,7 +117,7 @@ export function TaskCard({ task }: { task: Task }) {
             )}
             {task.status === 'done' && task.archive && (
               <Button size="sm" asChild>
-                <a href={`/api/tasks/${task.id}/archive`} download={task.archive.name} onClick={() => markRead(task.path)}>
+                <a href={`/api/tasks/${task.id}/archive`} download={task.archive.name} onClick={() => markRead()}>
                   <DownloadIcon /> {t('common.download')}
                 </a>
               </Button>

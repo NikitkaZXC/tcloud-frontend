@@ -1075,20 +1075,6 @@ table tbody tr:nth-child(n+6), .fx-stagger > :nth-child(n+6) { animation-delay: 
   background: var(--read);
 }
 
-.fx-io-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.75rem;
-  padding: 0.6rem 0.8rem;
-  border: 2px solid var(--warning);
-  font-size: 16.5px;
-}
-
-.fx-io-line[data-io=read] {
-  border-color: var(--read);
-}
-
 .fx-cubes {
   shape-rendering: crispEdges;
   fill: none;

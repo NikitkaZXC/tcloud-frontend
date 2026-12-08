@@ -349,12 +349,12 @@ flowchart LR
     srv["GET /api/storages/activity<br/>anyone, + 1 s tail"] --> merge["serverIo + mergeIo"]
     w --> merge
     r --> merge
-    merge --> lamp["StorageIcon, IoTag, IoBanner"]
+    merge --> lamp["StorageIcon, IoTag"]
 ```
 
 - For downloads and previews (`<a download>`, `<img>`, `<video>`) the browser reports no end, so their lamp is
   server-only: `markRead` (`src/lib/reads.ts`) asks for a fresh `GET /api/storages/activity` after `READ_POKE_MS`
-  (300 ms) and keeps the file name for 5 s for the "reading" line.
+  (300 ms).
 - A local lamp goes off the moment the operation ends: a send on XHR load/error/abort (a cancelled one at once, even
   though the "Cancelled" card stays for 3 s), a task when polling returns `done/failed/cancelled`. A short operation
   stays lit at least `IO_MIN_MS` (500 ms) from its start (`lingerIo`), a long one goes off at once.
@@ -364,8 +364,8 @@ flowchart LR
 - `['storage-activity']` is polled every `IO_FAST_POLL_MS` (500 ms) while any lamp is lit, otherwise every
   `IO_IDLE_POLL_MS` (3 s), only while the tab is visible.
 - An unavailable channel has both lamps red. During a write, a running strip "uploading N · P%" shows under the icon
-  (`useStorageActivity`), afterwards "written"; next to it a "write"/"read" tag (`IoTag`), and above the folder listing
-  "writing: <file> · 42%" / "reading" (`IoBanner`).
+  (`useStorageActivity`), afterwards "written"; next to it a "write"/"read" tag (`IoTag`). This sidebar strip is the only
+  aggregate upload progress; there is no "writing: <file> · 42%" line above the folder listing (it jumped between files).
 
 ## Extras behind flags
 

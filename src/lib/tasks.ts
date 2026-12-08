@@ -162,3 +162,21 @@ export function taskFolders(tasks: Pick<Task, 'path' | 'archive'>[]): string[] {
   }
   return [...folders]
 }
+
+export const REFRESH_MS = 1500
+
+let refreshing: Set<string> | null = null
+
+export function refreshFolders(folders: string[], flush: (folders: string[]) => void) {
+  if (!folders.length) return
+  if (refreshing) {
+    folders.forEach((folder) => refreshing!.add(folder))
+    return
+  }
+  refreshing = new Set(folders)
+  setTimeout(() => {
+    const all = [...refreshing!]
+    refreshing = null
+    flush(all)
+  }, REFRESH_MS)
+}

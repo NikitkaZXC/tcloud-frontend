@@ -25,7 +25,7 @@ import { Confirm } from '@/components/confirm'
 import { FileDialog } from '@/components/file-dialog'
 import { ShareDialog } from '@/components/share-dialog'
 import { isAdmin, useMe } from '@/hooks/use-me'
-import { FolderUploads, IoBanner } from '@/components/folder-uploads'
+import { FolderUploads } from '@/components/folder-uploads'
 import { StorageIcon } from '@/components/fx'
 import { Thumb } from '@/components/thumb'
 import { useFeature } from '@/lib/features'
@@ -147,7 +147,7 @@ function FileMenu({ file, onOpen, onDelete, onShare, skip }: { file: TFile; onOp
       </Confirm>
       <DropdownMenuContent align="end">
         <DropdownMenuItem asChild className="sm:hidden">
-          <a href={downloadUrl(file)} download={file.name} onClick={() => markRead(file.path)}>
+          <a href={downloadUrl(file)} download={file.name} onClick={() => markRead()}>
             <DownloadIcon /> {t('common.download')}
           </a>
         </DropdownMenuItem>
@@ -507,7 +507,7 @@ export function FolderView({ path }: { path: string }) {
   const fileButtons = (file: TFile) => (
     <>
       <Button variant="ghost" size="icon-sm" className="max-sm:hidden" asChild>
-        <a href={downloadUrl(file)} download={file.name} aria-label={t('folder.downloadName', { name: file.name })} onClick={() => markRead(file.path)}>
+        <a href={downloadUrl(file)} download={file.name} aria-label={t('folder.downloadName', { name: file.name })} onClick={() => markRead()}>
           <DownloadIcon />
         </a>
       </Button>
@@ -733,7 +733,6 @@ export function FolderView({ path }: { path: string }) {
         )}
       </div>
 
-      <IoBanner path={path} />
       <FolderUploads path={path} />
 
       {!empty && head0 && (

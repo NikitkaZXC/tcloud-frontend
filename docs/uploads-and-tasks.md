@@ -194,7 +194,7 @@ sequenceDiagram
         end
     end
     opt something finished in this answer
-        W->>C: invalidate task-counts; if there are non-archives, ['folder', the task's folder and its ancestors] (taskFolders),<br/>storages, account, activity, search, mimes, at once, once per answer
+        W->>C: invalidate task-counts; if there are non-archives, ['folder', the task's folder and its ancestors] (taskFolders),<br/>storages, account, activity, search, mimes, batched by refreshFolders:<br/>one refresh REFRESH_MS (1.5 s) after the first finish, covering all finished meanwhile
     end
 ```
 

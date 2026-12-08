@@ -94,7 +94,7 @@ flowchart LR
     tgStep --> kTelegram["telegram"]
     tgStep --> kHealth["health"]
     dev --> kDevices["telegram-devices"]
-    watcher --> kFolderT["folder, the task's folder + ancestors<br/>(at once, once per batch response)"]
+    watcher --> kFolderT["folder, the task's folder + ancestors<br/>(batched: refreshFolders, one refresh per REFRESH_MS 1.5 s window)"]
     watcher --> kStorages
     watcher --> kAccount["account"]
     watcher --> kActivity["activity"]
@@ -129,7 +129,7 @@ flowchart LR
     settings["lib/settings.ts<br/>useSettings"] -- "theme, language" --> mirror
     tasks["lib/tasks.ts<br/>useTrackedTasks: id[]"] <--> tasksLs
     sending["lib/upload.ts<br/>useSending: Sending[] (tab memory)"]
-    reads["lib/reads.ts<br/>useReads: name for 5 s after markRead"]
+    reads["lib/reads.ts<br/>markRead: poke only"]
     lang["lib/i18n.ts<br/>useLang"]
     io["hooks/use-storages.ts<br/>useStorageIo: endIo + freshServerIo + lingerIo"]
     srvIo["['storage-activity']<br/>GET /storages/activity<br/>500 ms lit / 3 s idle"] --> io
