@@ -101,6 +101,7 @@ export interface Storage {
   total_size: number | null
   preview_count?: number
   preview_bytes?: number
+  access?: Access | null
 }
 
 export interface TFile {
@@ -120,6 +121,7 @@ export interface TFile {
   created_at: string
   updated_at: string
   telegram: { chat_id: number; message_id: number; link: string; search: string }
+  access?: Access | null
 }
 
 export interface Folder {
@@ -130,6 +132,7 @@ export interface Folder {
   updated_at: string
   size: number
   files: number
+  access?: Access | null
 }
 
 export interface FolderListing {
@@ -319,6 +322,29 @@ export interface MimeCount {
 }
 
 export type ShareKind = 'storage' | 'folder' | 'file'
+export type AccessMark = 'self' | 'inside'
+
+export interface Access {
+  people: AccessMark | null
+  links: AccessMark | null
+}
+
+export interface AccessEntry {
+  kind: 'user' | 'link'
+  id: string
+  type: ShareKind
+  path: string
+  relative: string
+  folder_id: string | null
+  file_id: string | null
+  relation: 'self' | 'inside' | 'above'
+  recursive: boolean
+  can_read: boolean
+  can_upload: boolean
+  can_delete: boolean
+  user: { id: string; login: string } | null
+  link: ShareLink | null
+}
 
 export interface ShareLink {
   id: string

@@ -1,9 +1,10 @@
-import { ImageIcon, PencilIcon, PlusIcon, Trash2Icon, UsersIcon } from 'lucide-react'
+import { ImageIcon, PencilIcon, PlusIcon, Share2Icon, Trash2Icon } from 'lucide-react'
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { ChannelsRing, IoTag, PageTitle, Section, Stat, StorageIcon, UploadPulse, WRITTEN } from '@/components/fx'
 import { Confirm } from '@/components/confirm'
+import { AccessButton, AccessDialog, AccessMarks } from '@/components/access'
 import { ShareDialog } from '@/components/share-dialog'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -105,7 +106,8 @@ export function StorageList() {
                 io={io[storage.id]}
                 actions={
                   manages(storage) && (
-                    <div className="-mt-1 -mr-2 flex">
+                    <div className="-mt-1 -mr-2 flex items-center">
+                      <StorageAccess storage={storage} />
                       <ShareStorage storage={storage} />
                       <StorageForm storage={storage} />
                       <DeleteStorage storage={storage} />
@@ -266,10 +268,21 @@ export function ShareStorage({ storage }: { storage: Storage }) {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <Button variant="ghost" size="icon-sm" aria-label={t('share.open')} onClick={() => setOpen(true)}>
-        <UsersIcon />
+      <Button variant="ghost" size="icon-sm" aria-label={t('shares.open')} onClick={() => setOpen(true)}>
+        <Share2Icon />
       </Button>
       <ShareDialog storageId={storage.id} target={{ path: storage.path }} name={storageName(storage)} root open={open} onOpenChange={setOpen} />
+    </>
+  )
+}
+
+export function StorageAccess({ storage }: { storage: Storage }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <AccessMarks access={storage.access} onOpen={() => setOpen(true)} />
+      <AccessButton label={false} onOpen={() => setOpen(true)} />
+      {open && <AccessDialog storageId={storage.id} path={storage.path} name={storageName(storage)} storage={storageName(storage)} open onOpenChange={setOpen} />}
     </>
   )
 }

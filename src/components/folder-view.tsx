@@ -23,6 +23,7 @@ import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { Confirm } from '@/components/confirm'
 import { FileDialog } from '@/components/file-dialog'
+import { AccessButton, AccessDialog, AccessMarks } from '@/components/access'
 import { ShareDialog } from '@/components/share-dialog'
 import { isAdmin, useMe } from '@/hooks/use-me'
 import { StorageIcon } from '@/components/fx'
@@ -218,6 +219,7 @@ export function FolderView({ path }: { path: string }) {
   const storages = useStorages()
   const [opened, setOpened] = useState<TFile | null>(null)
   const [sharing, setSharing] = useState<{ target: { path: string } | { file_id: string }; name: string } | null>(null)
+  const [accessOf, setAccessOf] = useState<{ path: string; name: string } | null>(null)
   const { data: me } = useMe()
   const [files, setFiles] = useState<Picked[]>([])
   const [urlOpen, setUrlOpen] = useState(false)
@@ -254,6 +256,7 @@ export function FolderView({ path }: { path: string }) {
   const storage = storages.data?.find((s) => s.id === storageId)
   const isRoot = path.split('/').length <= 2
   const manages = !!storage && (isAdmin(me) || (!!me && storage.owner_id === me.id))
+  const here = isRoot ? storageName(storage) : fileName(path)
   const entries = listingEntries(listing.data?.pages ?? [])
   const order = entries.map((e) => (e.type === 'folder' ? folderKey(e.item.path) : fileKey(e.item.uuid)))
   const picked = order.filter((key) => selected.has(key))
@@ -542,16 +545,22 @@ export function FolderView({ path }: { path: string }) {
     </>
   )
 
+  const folderMarks = (folder: Folder) => <AccessMarks access={folder.access} onOpen={() => setAccessOf({ path: folder.path, name: folder.name })} />
+  const fileMarks = (file: TFile) => <AccessMarks access={file.access} onOpen={() => setAccessOf({ path, name: here })} />
+
   const folderRow = (folder: Folder) => (
                 <TableRow key={folder.id} data-state={selected.has(folderKey(folder.path)) ? 'selected' : undefined}>
                   <TableCell>{check(folderKey(folder.path), folder.name)}</TableCell>
                   <TableCell data-col="name">
-                    <Link to={link(folder.path)} {...prefetch(folder.path)} className="flex items-center gap-2 text-base hover:underline" title={folder.name}>
-                      <span className="fx-mini">
-                        <FolderIcon className="size-4 text-primary" />
-                      </span>
-                      <span className="truncate">{folder.name}</span>
-                    </Link>
+                    <div className="flex items-center gap-2">
+                      <Link to={link(folder.path)} {...prefetch(folder.path)} className="flex min-w-0 items-center gap-2 text-base hover:underline" title={folder.name}>
+                        <span className="fx-mini">
+                          <FolderIcon className="size-4 text-primary" />
+                        </span>
+                        <span className="truncate">{folder.name}</span>
+                      </Link>
+                      {folderMarks(folder)}
+                    </div>
                   </TableCell>
                   <TableCell data-col="type" className="overflow-hidden text-ellipsis text-xs text-muted-foreground">{t('files.folderType')}</TableCell>
                   <TableCell data-col="size" className="overflow-hidden text-ellipsis text-right text-xs text-muted-foreground tabular-nums">
@@ -569,13 +578,16 @@ export function FolderView({ path }: { path: string }) {
                   <TableRow key={file.uuid} data-state={selected.has(fileKey(file.uuid)) ? 'selected' : undefined}>
                     <TableCell>{check(fileKey(file.uuid), file.name)}</TableCell>
                     <TableCell data-col="name">
-                      <button type="button" onClick={() => setOpened(file)} className="flex w-full items-center gap-2 text-left text-base hover:underline" title={file.name}>
-                        <span className="fx-mini">
-                          <Thumb file={file} iconClassName="size-4" />
-                        </span>
-                        <span className="truncate">{file.name}</span>
-                        {file.encrypted && <LockIcon className="size-3 shrink-0 text-muted-foreground" aria-label={t('folder.encrypted')} />}
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button type="button" onClick={() => setOpened(file)} className="flex min-w-0 flex-1 items-center gap-2 text-left text-base hover:underline" title={file.name}>
+                          <span className="fx-mini">
+                            <Thumb file={file} iconClassName="size-4" />
+                          </span>
+                          <span className="truncate">{file.name}</span>
+                          {file.encrypted && <LockIcon className="size-3 shrink-0 text-muted-foreground" aria-label={t('folder.encrypted')} />}
+                        </button>
+                        {fileMarks(file)}
+                      </div>
                     </TableCell>
                     <TableCell data-col="type" className="overflow-hidden text-ellipsis text-xs text-muted-foreground uppercase">{typeLabel({ type: 'file', item: file })}</TableCell>
                     <TableCell data-col="size" className="overflow-hidden text-ellipsis text-right text-xs text-muted-foreground">{formatBytes(file.size)}</TableCell>
@@ -595,9 +607,12 @@ export function FolderView({ path }: { path: string }) {
                 <div className="fx-tile-check">{check(folderKey(folder.path), folder.name)}</div>
               </div>
               <div className="grid min-w-0 flex-1 content-between gap-1">
-                <Link to={link(folder.path)} {...prefetch(folder.path)} className="truncate text-base hover:underline pointer-coarse:py-2.5" title={folder.name}>
-                  {folder.name}
-                </Link>
+                <div className="flex min-w-0 items-center gap-2">
+                  <Link to={link(folder.path)} {...prefetch(folder.path)} className="truncate text-base hover:underline pointer-coarse:py-2.5" title={folder.name}>
+                    {folder.name}
+                  </Link>
+                  {folderMarks(folder)}
+                </div>
                 <span className="truncate text-xs text-muted-foreground tabular-nums">
                   {formatBytes(folder.size)} · {filesCount(folder.files)}
                 </span>
@@ -621,10 +636,13 @@ export function FolderView({ path }: { path: string }) {
                   <div className="fx-tile-check">{check(fileKey(file.uuid), file.name)}</div>
                 </div>
                 <div className="grid min-w-0 flex-1 content-between gap-1">
-                  <button type="button" onClick={() => setOpened(file)} className="flex min-w-0 items-center gap-1.5 text-left text-base hover:underline pointer-coarse:py-2.5" title={file.name}>
-                    <span className="truncate">{file.name}</span>
-                    {file.encrypted && <LockIcon className="size-3 shrink-0 text-muted-foreground" aria-label={t('folder.encrypted')} />}
-                  </button>
+                  <div className="flex min-w-0 items-center gap-2">
+                    <button type="button" onClick={() => setOpened(file)} className="flex min-w-0 items-center gap-1.5 text-left text-base hover:underline pointer-coarse:py-2.5" title={file.name}>
+                      <span className="truncate">{file.name}</span>
+                      {file.encrypted && <LockIcon className="size-3 shrink-0 text-muted-foreground" aria-label={t('folder.encrypted')} />}
+                    </button>
+                    {fileMarks(file)}
+                  </div>
                   <span className="truncate text-xs text-muted-foreground tabular-nums" title={formatDate(file.updated_at)}>
                     {formatBytes(file.size)} · {formatShortDate(file.updated_at)}
                   </span>
@@ -706,9 +724,12 @@ export function FolderView({ path }: { path: string }) {
           <LinkIcon /> <span className="max-sm:sr-only">{t('folder.byLink')}</span>
         </Button>
         {manages && (
-          <Button variant="outline" onClick={() => setSharing({ target: { path }, name: isRoot ? storageName(storage) : fileName(path) })}>
-            <Share2Icon /> <span className="max-sm:sr-only">{t('shares.open')}</span>
-          </Button>
+          <>
+            <Button variant="outline" onClick={() => setSharing({ target: { path }, name: here })}>
+              <Share2Icon /> <span className="max-sm:sr-only">{t('shares.open')}</span>
+            </Button>
+            <AccessButton onOpen={() => setAccessOf({ path, name: here })} />
+          </>
         )}
         <Button variant="outline" onClick={() => setFolderOpen(true)}>
           <FolderPlusIcon /> <span className="max-sm:sr-only">{t('folder.newFolder')}</span>
@@ -867,6 +888,7 @@ export function FolderView({ path }: { path: string }) {
       <UploadDialog folder={path} files={files} onClose={() => setFiles([])} />
       <UrlUploadDialog folder={path} open={urlOpen} onOpenChange={setUrlOpen} />
       <NewFolderDialog parent={path} open={folderOpen} onOpenChange={setFolderOpen} />
+      {accessOf && <AccessDialog storageId={storageId} path={accessOf.path} name={accessOf.name} storage={storageName(storage)} open onOpenChange={(next) => !next && setAccessOf(null)} />}
       {sharing && <ShareDialog storageId={storageId} target={sharing.target} name={sharing.name} root={'path' in sharing.target && isRoot} open onOpenChange={(next) => !next && setSharing(null)} />}
     </div>
   )

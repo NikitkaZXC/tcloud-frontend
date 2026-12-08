@@ -46,6 +46,7 @@ flowchart LR
 | `GET/POST /users`, `POST /users/{id}/approve`, `/users/{id}/grants`, `/users/{id}/api-keys` | пользователи, одобрение заявок, доступы, ключи |
 | `GET/PUT /storages/{id}/grants`, `DELETE /storages/{id}/grants/{grant_id}` | владельцы делятся своими хранилищами |
 | `POST/GET /shares`, `PATCH/DELETE /shares/{id}`, `POST /shares/close`, `GET /storages/{id}/shares` | публичные ссылки, закрытие доступа |
+| `GET /storages/{id}/access?path=` | кто имеет доступ к хранилищу или папке (панель «Доступ») |
 | `GET /public/shares/{token}` (+ `/unlock`, `/items`, `/files/{id}/download\|thumb`, `/uploads`) | публичная страница `/s/:token` |
 | `GET /telegram`, `POST /telegram/{session}/qr\|code\|sign-in\|password\|logout` | вход в три сессии Telegram |
 
