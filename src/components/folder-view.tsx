@@ -25,7 +25,6 @@ import { Confirm } from '@/components/confirm'
 import { FileDialog } from '@/components/file-dialog'
 import { ShareDialog } from '@/components/share-dialog'
 import { isAdmin, useMe } from '@/hooks/use-me'
-import { FolderUploads } from '@/components/folder-uploads'
 import { StorageIcon } from '@/components/fx'
 import { Thumb } from '@/components/thumb'
 import { useFeature } from '@/lib/features'
@@ -732,8 +731,6 @@ export function FolderView({ path }: { path: string }) {
           </Confirm>
         )}
       </div>
-
-      <FolderUploads path={path} />
 
       {!empty && head0 && (
         <div className="flex flex-wrap items-center justify-end gap-2">

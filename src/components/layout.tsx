@@ -24,6 +24,7 @@ import { CornerHint, IoTag, Logo, StorageIcon, UploadPulse, WRITTEN } from '@/co
 import { Extras, Tip } from '@/components/extras'
 import { TaskWatcher } from '@/components/task-watcher'
 import { ConflictDialog } from '@/components/upload-dialog'
+import { UploadsButton, UploadsDialog } from '@/components/uploads'
 import { Button } from '@/components/ui/button'
 import { useAction } from '@/hooks/use-action'
 import { isAdmin, logout, useMe, useSignedOut } from '@/hooks/use-me'
@@ -232,6 +233,7 @@ function Sidebar({
             </>
           )}
         </Button>
+        <UploadsButton collapsed={collapsed} onOpen={onNavigate} />
         <div ref={list} className="fx-scroll relative -mx-1 grid min-h-0 flex-1 content-start gap-1 overflow-x-hidden overflow-y-auto px-1">
           <div ref={pill} className="fx-pill opacity-0" data-collapsed={collapsed} aria-hidden />
           <Item to="/dashboard" label={t('nav.dashboard')} icon={GaugeIcon} collapsed={collapsed} onNavigate={onNavigate} />
@@ -330,7 +332,9 @@ export function Layout() {
           <Link to="/dashboard" className="flex items-center rounded-md px-1 py-2 pointer-coarse:py-3" aria-label={t('nav.home')}>
             <Brand />
           </Link>
-          <Button variant="ghost" size="icon" className="ml-auto" aria-label={t('nav.palette')} onClick={openPalette}>
+          <span className="ml-auto" />
+          <UploadsButton collapsed />
+          <Button variant="ghost" size="icon" aria-label={t('nav.palette')} onClick={openPalette}>
             <SearchIcon />
           </Button>
         </header>
@@ -353,6 +357,7 @@ export function Layout() {
       <div className="min-w-0 flex-1">
         <TaskWatcher />
         <ConflictDialog />
+        <UploadsDialog />
         <Extras />
         <CommandPalette />
         <CornerHint />

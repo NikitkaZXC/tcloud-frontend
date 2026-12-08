@@ -1,10 +1,11 @@
 import { QueryClient } from '@tanstack/react-query'
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { hintTask, taskHint } from '@/lib/steps'
 import { trackTask } from '@/lib/tasks'
+import { forgetLocalUser, getSending, startSending } from '@/lib/upload'
 import type { Me } from '@/lib/types'
 import { json, renderApp } from '@/test-utils'
 import { Layout } from './layout'
@@ -61,5 +62,18 @@ describe('Layout logout', () => {
     const { router } = mount(json(401, { error: { code: 'token_expired', message: 'x' } }))
     await userEvent.setup().click(screen.getAllByRole('button', { name: 'Выйти' })[0])
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
+  })
+})
+
+describe('Layout uploads', () => {
+  it('opens the uploads panel from the sidebar indicator and cancels a sending file', async () => {
+    startSending('tcloud/s/docs/a.txt', 100)
+    mount(new Response(null, { status: 204 }))
+    const user = userEvent.setup()
+    await user.click(screen.getAllByRole('button', { name: 'Загрузки: 1' })[0])
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Отменить загрузку: a.txt' }))
+    expect(getSending()[0].cancelled).toBe(true)
+    forgetLocalUser()
   })
 })

@@ -105,7 +105,7 @@ sequenceDiagram
   access to the folder the backend sends no `suggested_name`, so there is no caption, same buttons), "Cancel" (and Esc)
   sends nothing and the item disappears at once. The "Apply to all" checkbox (when the batch has more than one file)
   answers all waiting questions of this batch at once and is remembered in `Batch.choice` for the next ones. While a
-  question is open, the other files of the batch wait (sending is sequential), and the item shows in `FolderUploads` as
+  question is open, the other files of the batch wait (sending is sequential), and the item shows in the uploads panel as
   "file exists, waiting for a decision"; its cross or "Cancel all" removes the question. A retry asks at most once;
   `409 upload_in_progress` is still a notification. Resuming a session (`resumeUpload`) does not ask: the conflict was
   checked when it was created.
@@ -122,7 +122,7 @@ sequenceDiagram
 
 ```mermaid
 sequenceDiagram
-    participant D as UploadDialog / FolderUploads
+    participant D as UploadDialog / uploads panel
     participant U as lib/upload.ts
     participant L as localStorage
     participant B as Backend
@@ -155,12 +155,12 @@ sequenceDiagram
   `updateSending`.
 - Sessions live in `localStorage` `tcloud.uploads.sessions` (every access in try/catch; ones expired by `expires_at`
   are dropped on read). Sessions that are not running in this tab (`usePausedSessions`), after a reload or exhausted
-  retries, show in the `FolderUploads` of their folder as "paused, pick the file again" with a "Pick file" button and a
+  retries, show in the sidebar uploads panel (the indicator turns red) as "paused, pick the file again" with a "Pick file" button and a
   cross (`discardSession`: `DELETE` and forget). The picked file is checked by name, size and `lastModified`
   (`sameFile`; a different one is an error and can be picked again), then `resumeUpload`: `GET` the session for its
   `offset` and the same loop.
-- On app start, `TaskWatcher` shows a "N unfinished uploads" notification once, with an "Open" button (the first one's
-  folder).
+- On app start, `TaskWatcher` shows a "N unfinished uploads" notification once, with a "Show" button that opens the
+  uploads panel (`openUploads`).
 
 ## Task tracking
 
@@ -305,7 +305,7 @@ errors.
 
 | Consumer | What it shows |
 |---|---|
-| `components/folder-uploads.tsx` | above the listing: sends and non-archive `queued/running/failed/cancelled` tasks inside the current folder, with step, bar, phase chain, per-item cancel and "Cancel all" |
+| `components/uploads.tsx` | sidebar indicator (`UploadsButton`, red with paused/failed) and panel (`UploadsDialog`): sends, paused sessions and non-archive `queued/running/failed/cancelled` tasks of every folder, with step, bar, phase chain, per-item cancel and "Cancel all" |
 | `pages/tasks.tsx` | all tracked tasks, the step label (`stepLabel`, for failed/cancelled where it stopped), the `visibleTasks(tasks_filter)` filter (the toggle saves `interface.tasks_filter`), cancel/priority/retry/forget |
 | `pages/dashboard.tsx` | "Activity": rings by status from `GET /api/tasks/counts` (`useTaskCounts`, own tasks for 7 days, polled every 5 s; `taskRings`: with `tasks_filter = active_and_failed` without "done" and cancelled), progress of running tracked tasks, the first-run checklist (`lib/onboarding.ts`) |
 | `hooks/use-storages.ts` `useStorageIo` | storage read/write lamps: sends (not cancelled) + upload tasks = write, `archiving` = read, plus `GET /api/storages/activity` (anyone, while an operation runs + 1 s; polled every 500 ms while a lamp is lit, otherwise 3 s, only in a visible tab, `serverIo`/`mergeIo`); `markRead` (download/preview) queries the server at once; after a local operation ends, the server's `true` is ignored until a fresh answer (`endIo`/`freshServerIo`); short ones stay lit ≥ `IO_MIN_MS` (`lingerIo`) |

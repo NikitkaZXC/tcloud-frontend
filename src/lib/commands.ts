@@ -2,6 +2,7 @@ export type FolderAction = 'upload' | 'upload-folder' | 'url' | 'new-folder' | '
 
 export const FOLDER_ACTION = 'tcloud:folder-action'
 export const OPEN_PALETTE = 'tcloud:palette'
+export const OPEN_UPLOADS = 'tcloud:uploads'
 export const SEARCH_INPUT = 'tcloud-search'
 
 export function focusSearch() {
@@ -10,6 +11,10 @@ export function focusSearch() {
 
 export function runFolderAction(action: FolderAction) {
   window.dispatchEvent(new CustomEvent(FOLDER_ACTION, { detail: action }))
+}
+
+export function openUploads() {
+  window.dispatchEvent(new Event(OPEN_UPLOADS))
 }
 
 export function openPalette() {

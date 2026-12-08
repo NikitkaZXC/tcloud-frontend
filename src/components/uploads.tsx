@@ -1,13 +1,18 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { UploadIcon, XIcon } from 'lucide-react'
-import { type ReactNode, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Confirm } from '@/components/confirm'
+import { StatusLight } from '@/components/fx'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Progress } from '@/components/ui/progress'
 import { useTasks } from '@/hooks/use-tasks'
-import { formatBytes, formatDuration } from '@/lib/format'
+import { useStorages } from '@/hooks/use-storages'
+import { OPEN_UPLOADS, openUploads } from '@/lib/commands'
+import { formatBytes, formatDuration, parentPath } from '@/lib/format'
+import { fileName, humanPath } from '@/lib/names'
 import { ApiError, api, errorText, showError } from '@/lib/api'
 import { forgetTask, stageLabel, statusLabel, useTrackedTasks } from '@/lib/tasks'
 import type { Task } from '@/lib/types'
@@ -31,6 +36,7 @@ function StepTrail({ steps }: { steps: Trail }) {
 
 function Row({
   name,
+  where,
   label,
   fraction,
   meta,
@@ -43,6 +49,7 @@ function Row({
   actions,
 }: {
   name: string
+  where: string
   label: string
   fraction?: number | null
   meta?: string
@@ -57,7 +64,10 @@ function Row({
   return (
     <li className="grid gap-1" data-muted={muted || undefined}>
       <div className="flex items-center gap-x-2 text-sm max-sm:flex-wrap">
-        <span className="min-w-0 flex-1 truncate" title={name}>{name}</span>
+        <span className="grid min-w-0 flex-1">
+          <span className="truncate" title={name}>{name}</span>
+          <span className="truncate text-xs text-muted-foreground" title={where}>{where}</span>
+        </span>
         <span className={cn('min-w-0 truncate max-sm:order-last max-sm:basis-full sm:shrink-0', error ? 'text-destructive' : 'text-muted-foreground')}>
           {label}
           {fraction != null && ` · ${(fraction * 100).toFixed(0)}%`}
@@ -120,19 +130,71 @@ function taskLabel(task: Task): string {
 
 const ACTIVE = ['queued', 'running', 'failed', 'cancelled']
 
-export function FolderUploads({ path }: { path: string }) {
-  const queryClient = useQueryClient()
-  const [inFlight, setInFlight] = useState<string[]>([])
-  const inside = (item: string) => item.startsWith(`${path}/`)
-  const name = (item: string) => item.slice(path.length + 1)
-  const sending = useSending().filter((item) => inside(item.path))
-  const paused = usePausedSessions().filter((entry) => inside(entry.path))
-  const ids = useTrackedTasks()
-  const tasks = useTasks(ids)
+function useUploads() {
+  const sending = useSending()
+  const paused = usePausedSessions()
+  const tasks = useTasks(useTrackedTasks())
     .map((result) => result.data)
-    .filter((task): task is Task => !!task && !task.archive && inside(task.path) && ACTIVE.includes(task.status))
+    .filter((task): task is Task => !!task && !task.archive && ACTIVE.includes(task.status))
+  return { sending, paused, tasks }
+}
 
-  if (sending.length + tasks.length + paused.length === 0) return null
+export function UploadsButton({ collapsed, onOpen }: { collapsed?: boolean; onOpen?: () => void }) {
+  const { sending, paused, tasks } = useUploads()
+  const total = sending.length + paused.length + tasks.length
+  if (!total) return null
+  const attention = paused.length + tasks.filter((task) => task.status === 'failed').length
+  const label = [t('uploads.title'), attention && t('uploads.attention', { n: attention })].filter(Boolean).join(' · ')
+  return (
+    <Button
+      variant="outline"
+      size={collapsed ? 'icon' : 'default'}
+      className={cn(collapsed ? 'self-center' : 'h-10 justify-between px-3', attention ? 'text-destructive' : 'text-muted-foreground')}
+      aria-label={`${label}: ${total}`}
+      title={label}
+      data-attention={attention || undefined}
+      onClick={() => {
+        onOpen?.()
+        openUploads()
+      }}
+    >
+      <span className="flex items-center gap-2">
+        <StatusLight ok={attention ? false : 'wait'} />
+        {!collapsed && <span className="fx-label">{t('uploads.title')}</span>}
+      </span>
+      {!collapsed && <span className="tabular-nums">{total}</span>}
+    </Button>
+  )
+}
+
+export function UploadsDialog() {
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    const show = () => setOpen(true)
+    window.addEventListener(OPEN_UPLOADS, show)
+    return () => window.removeEventListener(OPEN_UPLOADS, show)
+  }, [])
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent className="max-h-[85svh] overflow-y-auto sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>{t('uploads.title')}</DialogTitle>
+          <DialogDescription className="sr-only">{t('uploads.title')}</DialogDescription>
+        </DialogHeader>
+        <UploadsList />
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function UploadsList() {
+  const queryClient = useQueryClient()
+  const storages = useStorages().data ?? []
+  const [inFlight, setInFlight] = useState<string[]>([])
+  const { sending, paused, tasks } = useUploads()
+  const where = (path: string) => humanPath(parentPath(path), storages)
+
+  if (sending.length + tasks.length + paused.length === 0) return <p className="text-muted-foreground">{t('uploads.empty')}</p>
 
   async function cancelTask(id: string) {
     setInFlight((list) => [...list, id])
@@ -165,7 +227,7 @@ export function FolderUploads({ path }: { path: string }) {
   }
 
   return (
-    <div className="fx-panel grid gap-3 p-4" data-uploads>
+    <div className="grid gap-3" data-uploads>
     {open > 1 && (
       <div className="flex justify-end">
         <Confirm
@@ -185,7 +247,8 @@ export function FolderUploads({ path }: { path: string }) {
       {sending.map((item) => (
         <Row
           key={item.id}
-          name={name(item.path)}
+          name={fileName(item.path)}
+          where={where(item.path)}
           label={item.cancelled ? t('uploads.cancelled') : item.conflict ? t('uploads.conflict') : item.loaded ? t('step.uploading') : t('uploads.waiting')}
           fraction={item.cancelled || item.conflict ? undefined : item.loaded ? item.loaded / Math.max(item.total, 1) : null}
           meta={item.cancelled || !item.loaded ? undefined : [`${formatBytes(item.loaded)} / ${formatBytes(item.total)}`, speedText(item.rate, item.rate ? (item.total - item.loaded) / item.rate : null)].filter(Boolean).join(' · ')}
@@ -197,7 +260,8 @@ export function FolderUploads({ path }: { path: string }) {
       {paused.map((entry) => (
         <Row
           key={entry.session_id}
-          name={name(entry.path)}
+          name={fileName(entry.path)}
+          where={where(entry.path)}
           label={t('uploads.paused')}
           meta={formatBytes(entry.size)}
           steps={trail(taskPhases({ step: null, archive: null, source: 'device' }, { encrypt: entry.encrypt }), 'upload', 'cancelled')}
@@ -211,7 +275,8 @@ export function FolderUploads({ path }: { path: string }) {
         return (
           <Row
             key={task.id}
-            name={name(task.path)}
+            name={fileName(task.path)}
+          where={where(task.path)}
             label={taskLabel(task)}
             fraction={finished ? undefined : stepFraction(task)}
             meta={isMeasured(task) ? speedText(task.speed, task.eta) : undefined}

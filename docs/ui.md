@@ -95,6 +95,14 @@ center holds the logo (`favicon.svg`, 22 %, `excavate`, error correction `H`), a
   the element with `aria-current`). The panel collapses into a column of icons (`tcloud.sidebar`). The profile is a
   tile at the bottom: login, role, account, theme, language, sign-out. On a narrow screen the panel is a drawer (Radix
   Dialog) with a search button in the header; on desktop a "CTRL K" hint sits in the corner.
+- **Uploads indicator and panel** (`components/uploads.tsx`): under the search button (and as an icon in the mobile
+  header) `UploadsButton` shows while anything is sending, paused, queued/running, failed or cancelled: a busy LED and
+  the item count; with paused or failed items the LED turns red, the button is red and its label says "N need
+  attention". It opens `UploadsDialog` (one shadcn `Dialog` mounted in `Layout`, opened by the `tcloud:uploads` window
+  event, `openUploads` in `lib/commands.ts`; the "N unfinished uploads" toast opens it too) with every upload of the
+  user, whatever folder is open: file name and its folder (`humanPath`), step, bar, phase chain, speed, per-item cancel,
+  "Cancel all", "Pick file" to resume a paused chunked upload, errors and the "Forget" cross. The upload state is
+  module-global (`lib/upload.ts`, `lib/tasks.ts`), so navigating between folders never cancels an upload.
 - **Command palette** (`Ctrl/Cmd+K` or a button, `components/command-palette.tsx`): pages, storages, subfolders of the
   current listing (from the cache), file and folder search through the API, and folder actions (upload files/folder/by
   URL, new folder, archive) via the `tcloud:folder-action` window event (`src/lib/commands.ts`). `combobox` +
@@ -181,8 +189,8 @@ center holds the logo (`favicon.svg`, 22 %, `excavate`, error correction `H`), a
   (with confirmation). Copy the path and the download link with a button in the row and in the file card.
 - **Folder uploads**: "Upload folder" (`webkitdirectory`) and drag and drop (`src/lib/dir-upload.ts`) keep the
   relative path in `path` (`tcloud/<storage>/<folder>/a/b/file.jpg`); the backend creates missing folders, and empty
-  folders are not uploaded. Ctrl+V in a folder uploads files from the clipboard. Above the listing are this folder's
-  uploads (`FolderUploads`). Details in [uploads-and-tasks.md](uploads-and-tasks.md).
+  folders are not uploaded. Ctrl+V in a folder uploads files from the clipboard. Nothing about uploads is rendered
+  above the listing: they live in the sidebar uploads panel. Details in [uploads-and-tasks.md](uploads-and-tasks.md).
 
 ## Settings
 

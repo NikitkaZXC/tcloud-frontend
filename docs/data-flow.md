@@ -104,7 +104,7 @@ flowchart LR
 
 Without invalidation:
 
-- Actions on Tasks (`pages/tasks.tsx`: cancel, priority, retry) and cancel in the upload widget (`FolderUploads`) put the
+- Actions on Tasks (`pages/tasks.tsx`: cancel, priority, retry) and cancel in the uploads panel (`components/uploads.tsx`) put the
   answer straight into the cache with `setQueryData(['task', id], task)`; cancel also refetches the task at once
   (`invalidateQueries(['task', id])`), retry also calls `trackTask`.
 - Uploads from the device (after the XHR load) and by URL put the task answer into the cache (`setQueryData`) before
