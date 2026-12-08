@@ -99,6 +99,11 @@ flowchart TD
   `forgetLocalUser()` (clears `tcloud.tasks`, `tcloud.tasks.pending`, `tcloud.uploads.sessions`, the `hintTask` hints)
   → `queryClient.clear()` → `/login`. Convenience settings (`tcloud.mirror`, `tcloud.sidebar`, the `interface.*`
   copies) stay. A failed sign-out shows a toast through `useAction`, and the user stays on the page.
+- Session end without sign-out (expiry, another account on the same browser): every entry in `tcloud.tasks`,
+  `tcloud.tasks.pending` and `tcloud.uploads.sessions` carries `user_id`. `useMe` calls `claimLocalState(me.id)` on
+  every `/users/me` (app start and after sign-in): entries of other users and untagged ones (old format) are dropped,
+  the same user's paused uploads and tasks stay; switching to another user in the same tab also runs
+  `forgetLocalUser()`. Before the first claim nothing is shown (`Layout` waits for `me`).
 
 ## Connection to the backend
 
@@ -126,8 +131,9 @@ flowchart LR
   `PUT /api/storages/{id}/photo` and the public share upload `POST /api/public/shares/{token}/uploads`. File bodies
   (`/api/files/{id}/download|thumb`, `/api/tasks/{id}/archive`, `/api/public/shares/{token}/files/{id}/download|thumb`)
   get `gzip off` in their own `location`. A new streaming backend route must be added to these regexes. The public page
-  `/s/<token>` is served as the SPA by `location /` (`try_files $uri /index.html`); `Referrer-Policy: no-referrer`
-  keeps the token out of `Referer`.
+  `/s/<token>` is served as the SPA by its own `location /s/` (`try_files /index.html =404`, served in place so the
+  headers stay; same security headers and `Cache-Control: no-cache` as `/`, plus `X-Robots-Tag: noindex, nofollow`, so a
+  link posted publicly is not indexed); `Referrer-Policy: no-referrer` keeps the token out of `Referer`.
 - Share tokens in logs: the access log uses `log_format redacted` (the stock `main` fields) with `$loggable_request` and
   `$loggable_referer` (two `map`s at the top of the template) that replace the path segment after `/s/` and
   `/api/public/shares/` with `***` (`GET /s/***?path=a`, `/api/public/shares/***/files/...`), like the backend's own
@@ -135,7 +141,7 @@ flowchart LR
   call (`error` level: backend down, timeout) prints the full `request:`, `upstream:` and `referrer:`, so treat the
   container's stderr as secret and revoke a link that leaked there.
 - Security headers live in `docker/security-headers.conf`, included in `server` and in every `location` that has its
-  own `add_header` (`/assets/`, `/fonts/`, `/`): an `add_header` in a `location` cancels the ones inherited from
+  own `add_header` (`/assets/`, `/fonts/`, `/s/`, `/`): an `add_header` in a `location` cancels the ones inherited from
   `server`. Every `add_header` uses `always` (also on 4xx/5xx). The backend sends the same headers, so the same file
   hides them with `proxy_hide_header`: each header appears exactly once in `/api/` responses (from nginx). The exception
   is `Content-Security-Policy`: the backend CSP (`default-src 'none'`, `sandbox` on downloads) is not hidden, and the
@@ -147,7 +153,8 @@ flowchart LR
   $http_x_forwarded_proto $forwarded_proto` at the top of the template), so behind a TLS proxy the backend sees
   `https`.
 - CSP for static files: `default-src 'self'` (scripts, the font, `/api` via `connect-src` all come from the same
-  origin, with no CDN, `eval` or workers); `style-src 'self' 'unsafe-inline'`, because sonner, Radix Select and
+  origin, with no CDN or `eval`; the proof-of-work Web Worker `lib/pow.worker.ts` is a same-origin module, allowed
+  by `worker-src` falling back to `default-src 'self'`); `style-src 'self' 'unsafe-inline'`, because sonner, Radix Select and
   `react-remove-scroll` insert `<style>` at runtime; `img-src`/`media-src` with `data:`/`blob:` for previews;
   `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'none'`, `form-action 'self'`. HSTS:
   `max-age=31536000; includeSubDomains` (browsers honour it only over HTTPS). A new external source (CDN, font,

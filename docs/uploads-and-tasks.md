@@ -135,7 +135,7 @@ sequenceDiagram
     else 413 too_large / 429 / 507 / upload_in_progress
         B-->>U: error → toast, like POST /api/uploads
     else 201 UploadSession
-        U->>L: tcloud.uploads.sessions += {session_id, path, size, name, lastModified, expires_at, encrypt}
+        U->>L: tcloud.uploads.sessions += {session_id, user_id, path, size, name, lastModified, expires_at, encrypt}
         loop offset < size
             U->>B: PUT /sessions/{id}?offset=K (file.slice(K, K + chunk_size))
             alt 200 UploadSession
@@ -154,7 +154,8 @@ sequenceDiagram
 - Progress is the bytes accepted by the server plus `upload.onprogress` of the current chunk, through the same
   `updateSending`.
 - Sessions live in `localStorage` `tcloud.uploads.sessions` (every access in try/catch; ones expired by `expires_at`
-  are dropped on read). Sessions that are not running in this tab (`usePausedSessions`), after a reload or exhausted
+  or of another user, `user_id` from the session response, are dropped on read; see `claimLocalState` in
+  `architecture.md`). Sessions that are not running in this tab (`usePausedSessions`), after a reload or exhausted
   retries, show in the sidebar uploads panel (the indicator turns red) as "paused, pick the file again" with a "Pick file" button and a
   cross (`discardSession`: `DELETE` and forget). The picked file is checked by name, size and `lastModified`
   (`sameFile`; a different one is an error and can be picked again), then `resumeUpload`: `GET` the session for its
@@ -199,7 +200,7 @@ sequenceDiagram
 ```
 
 `TaskWatcher` is mounted in `Layout` once for the whole app. `trackTask` puts the id into both `tcloud.tasks` and
-`tcloud.tasks.pending` (tasks whose completion has not been reported yet); retrying a task puts it into pending again.
+`tcloud.tasks.pending` (stored as `{id, user_id}`, only the signed-in user's are read) (tasks whose completion has not been reported yet); retrying a task puts it into pending again.
 A finished task from pending triggers a notification exactly once, even if it was already finished at the first poll
 or finished while the tab was closed; after `reportTask` a page reload does not repeat it. Done tasks without an
 archive are forgotten right after the notification; `failed`/`cancelled` ones and finished archives (the "Download"

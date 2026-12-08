@@ -8,7 +8,7 @@ import { UploadsButton, UploadsDialog } from './uploads'
 vi.hoisted(() => {
   localStorage.setItem(
     'tcloud.uploads.sessions',
-    JSON.stringify([{ session_id: 's1', path: 'tcloud/s/docs/big.iso', size: 100, name: 'big.iso', lastModified: 1, expires_at: new Date(Date.now() + 3600000).toISOString(), encrypt: false }]),
+    JSON.stringify([{ session_id: 's1', user_id: 'u1', path: 'tcloud/s/docs/big.iso', size: 100, name: 'big.iso', lastModified: 1, expires_at: new Date(Date.now() + 3600000).toISOString(), encrypt: false }]),
   )
 })
 
