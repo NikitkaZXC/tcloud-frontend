@@ -25,9 +25,10 @@ function Harness({ target = { path: 'tcloud/s1/docs' } as { path: string } | { f
   )
 }
 
-function stub() {
-  let links: unknown[] = []
+function stub(me = { id: 'me', role: 'user', can_share: true }, initial: unknown[] = []) {
+  let links: unknown[] = initial
   const fetch = vi.fn(async (url: string, init: RequestInit) => {
+    if (url === '/api/users/me') return json(200, { ...me, grants: [], settings: {} })
     if (url === '/api/shares' && init.method === 'POST') {
       links = [{ ...created, token: undefined, url: undefined }]
       return json(201, created)
@@ -85,6 +86,18 @@ describe('ShareDialog', () => {
     expect(await screen.findByText('Ссылка на файл — только просмотр')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Только загрузка' })).toBeNull()
     expect(screen.queryByLabelText('Логин пользователя')).toBeNull()
+  })
+
+  it('hides creating and editing links without can_share but keeps revoke', async () => {
+    stub({ id: 'me', role: 'user', can_share: false }, [{ ...created, token: undefined, url: undefined }])
+    renderApp(<Harness />)
+    const user = userEvent.setup()
+    await user.click(screen.getByText('open'))
+    expect(await screen.findByText(/вам не разрешено/)).toBeTruthy()
+    await screen.findByText(/создал ann/)
+    expect(screen.queryByRole('button', { name: 'Создать ссылку' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Изменить ссылку' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Отозвать ссылку' })).toBeTruthy()
   })
 
   it('closes access only after the confirm and reports the counts', async () => {

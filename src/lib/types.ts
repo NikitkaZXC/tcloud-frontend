@@ -57,6 +57,7 @@ export interface User {
   role: Role
   blocked: boolean
   pending: boolean
+  can_share: boolean
   last_login_at: string | null
   created_at: string
   updated_at: string

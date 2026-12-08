@@ -1,6 +1,7 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { toast } from 'sonner'
 import { json, renderApp } from '@/test-utils'
 import { SharePage } from './share'
 
@@ -71,5 +72,23 @@ describe('SharePage', () => {
     expect(await screen.findByText(/Файл больше лимита сервера/)).toBeTruthy()
     expect(xhr).not.toHaveBeenCalled()
     await waitFor(() => expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/api/public/shares/tok']))
+  })
+
+  it('counts down a 429 on unlock before allowing another try', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (url.endsWith('/unlock') ? json(429, { error: { code: 'rate_limited', message: 'x', retry_after: 30 } }) : json(401, { error: { code: 'share_password_required', message: 'x' } }))))
+    open()
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('Пароль'), 'guess')
+    await user.click(screen.getByRole('button', { name: /Открыть/ }))
+    const button = await screen.findByRole('button', { name: /Подождите/ })
+    expect((button as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('shows a toast when a download is rate limited', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (url.includes('/download') ? json(429, { error: { code: 'rate_limited', message: 'x', retry_after: 5 } }) : json(200, url.includes('/items') ? page : info))))
+    open()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('link', { name: 'Скачать «<b>a</b>.jpg»' }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/Слишком много запросов/)))
   })
 })

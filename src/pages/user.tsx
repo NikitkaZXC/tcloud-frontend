@@ -30,7 +30,7 @@ export function UserPage() {
   const user = useQuery({ queryKey: ['user', id], queryFn: () => api.get<User>(`/users/${id}`) })
   const invalidate = [['user', id], ['users']]
 
-  const update = useAction((data: Partial<{ role: Role; blocked: boolean; password: string }>) => api.patch<User>(`/users/${id}`, data), {
+  const update = useAction((data: Partial<{ role: Role; blocked: boolean; can_share: boolean; password: string }>) => api.patch<User>(`/users/${id}`, data), {
     invalidate,
     success: t('user.saved'),
   })
@@ -84,6 +84,12 @@ export function UserPage() {
                 <PixelToggle checked={u.blocked} onChange={(blocked) => update.mutate({ blocked })} labelledBy="user-blocked" />
                 <span id="user-blocked">{t('user.blockedToggle')}</span>
               </div>
+              {u.role === 'user' && (
+                <div className="flex items-center gap-3 text-sm">
+                  <PixelToggle checked={u.can_share} onChange={(can_share) => update.mutate({ can_share })} labelledBy="user-can-share" />
+                  <span id="user-can-share">{t('users.allowLinks')}</span>
+                </div>
+              )}
               {me?.role === 'root' && (
                 <div className="grid gap-1.5">
                   <Label>{t('users.role')}</Label>

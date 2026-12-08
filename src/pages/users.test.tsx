@@ -41,9 +41,11 @@ describe('UsersPage requests', () => {
     expect(within(requests()).getByText('bob')).toBeTruthy()
     expect(within(requests()).queryByText('alice')).toBeNull()
     expect(screen.getByText('ожидает')).toBeTruthy()
-    await userEvent.setup().click(within(requests()).getByRole('button', { name: 'Одобрить' }))
+    const ui = userEvent.setup()
+    await ui.click(within(requests()).getByRole('checkbox', { name: 'Может создавать публичные ссылки' }))
+    await ui.click(within(requests()).getByRole('button', { name: 'Одобрить' }))
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Заявки' })).toBeNull())
-    expect(fetch.mock.calls.some(([url, init]) => url === '/api/users/u2/approve' && init.method === 'POST')).toBe(true)
+    expect(fetch.mock.calls.filter(([url, init]) => url === '/api/users/u2/approve' && init.method === 'POST').map(([, init]) => JSON.parse(init.body as string))).toEqual([{ can_share: true }])
   })
 
   it('rejects after confirmation with DELETE', async () => {

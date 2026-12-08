@@ -189,7 +189,8 @@ header (at least 1 s); `retryAfter(error)` returns N only for 429. There is one 
 `notifyRateLimit` is a `toast.error` with a fixed `id` (`RATE_LIMIT_TOAST`), so repeated 429s update the same toast
 instead of adding new ones. Regular error notifications (`showError`, `useAction`) skip 429. Only `/auth/signin`, `/auth/register` and
 `/auth/register/challenge` show no toast (`NO_RATE_TOAST`): sign-in and registration show the 429 inline with a countdown; the other `/auth/*` calls (password, sessions) show the
-shared toast. Sending a file (XHR in `lib/upload.ts`) shows the same toast.
+shared toast. Sending a file (XHR in `lib/upload.ts`) shows the same toast, and so does the per-user Telegram write
+budget (`TELEGRAM_WRITE_USER`: storage edits/photo/delete, file and folder deletes answer a plain `429 rate_limited`).
 
 Quotas are not rate limits: `429 send_quota_exceeded` (`retry_after`, `limit`, `window`; the Telegram send quota) and
 `429 too_many_upload_sessions` (`limit`) are not counted by `retryAfter` (`QUOTA_CODES`): no shared toast and no

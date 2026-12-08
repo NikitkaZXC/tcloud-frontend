@@ -5,6 +5,7 @@ import { Link } from 'react-router'
 import { Confirm } from '@/components/confirm'
 import { PageTitle, Section } from '@/components/fx'
 import { Badge } from '@/components/ui/badge'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -66,7 +67,8 @@ export function UsersPage() {
 }
 
 function Requests({ users }: { users: User[] }) {
-  const approve = useAction((user: User) => api.post<User>(`/users/${user.id}/approve`), {
+  const [sharing, setSharing] = useState<Set<string>>(new Set())
+  const approve = useAction((user: User) => api.post<User>(`/users/${user.id}/approve`, { can_share: sharing.has(user.id) }), {
     invalidate: [['users'], ['user']],
     success: t('users.approved'),
   })
@@ -86,6 +88,10 @@ function Requests({ users }: { users: User[] }) {
             <span className="text-xs text-muted-foreground tabular-nums" title={formatDate(user.created_at)}>
               {t('users.requested')} {formatShortDate(user.created_at)}
             </span>
+            <label className="flex items-center gap-2 text-xs">
+              <Checkbox checked={sharing.has(user.id)} onCheckedChange={(v) => setSharing((set) => (v === true ? new Set(set).add(user.id) : new Set([...set].filter((id) => id !== user.id))))} />
+              {t('users.allowLinks')}
+            </label>
             <Button size="sm" onClick={() => approve.mutate(user)} disabled={approve.isPending}>
               <CheckIcon /> {t('users.approve')}
             </Button>
