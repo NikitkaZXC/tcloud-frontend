@@ -70,6 +70,7 @@ export const queryRetryDelay = (count: number, error: unknown) => (retryAfter(er
 
 const NO_REFRESH = new Set(['/auth/signin', '/auth/refresh', '/auth/logout', '/auth/register', '/auth/register/challenge'])
 const NO_RATE_TOAST = new Set(['/auth/signin', '/auth/register', '/auth/register/challenge'])
+const NO_RATE_TOAST_PATTERN = /^\/public\/shares\/[^/]+\/unlock$/
 
 let refreshing: Promise<boolean> | null = null
 
@@ -115,7 +116,7 @@ export async function request<T = void>(
   if (!response.ok) {
     const error = await toError(response)
     const wait = retryAfter(error)
-    if (wait != null && !NO_RATE_TOAST.has(url)) notifyRateLimit(wait)
+    if (wait != null && !NO_RATE_TOAST.has(url) && !NO_RATE_TOAST_PATTERN.test(url)) notifyRateLimit(wait)
     throw error
   }
   if (response.status === 204) return undefined as T

@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, api, errorMessage, leaveOn401, queryRetry, queryRetryDelay, RATE_LIMIT_TOAST, retryAfter, showError, withQuery } from './api'
+import { publicInfo, unlockShare } from './shares'
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }))
 
@@ -115,6 +116,15 @@ describe('rate limit', () => {
     ])
     showError(error)
     expect(toast.error).toHaveBeenCalledTimes(2)
+  })
+
+  it('leaves a public share unlock 429 to the inline countdown', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(limited({ error: { code: 'rate_limited', message: 'slow', retry_after: 9 } }, { 'Retry-After': '9' })))
+    const error = await unlockShare('tok', 'password1').catch((e) => e)
+    expect(retryAfter(error)).toBe(9)
+    expect(toast.error).not.toHaveBeenCalled()
+    await publicInfo('tok').catch(() => null)
+    expect(toast.error).toHaveBeenCalledWith('Слишком много запросов — повторите через 9 с', { id: RATE_LIMIT_TOAST })
   })
 
   it('falls back to the Retry-After header and leaves sign-in errors to the form', async () => {

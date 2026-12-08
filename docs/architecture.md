@@ -188,8 +188,8 @@ Any endpoint can answer `429` with the body `{"error": {"code": "rate_limited", 
 header `Retry-After: N`. `toError` puts the value from the body into `body.retry_after`, otherwise the one from the
 header (at least 1 s); `retryAfter(error)` returns N only for 429. There is one notification for the whole app:
 `notifyRateLimit` is a `toast.error` with a fixed `id` (`RATE_LIMIT_TOAST`), so repeated 429s update the same toast
-instead of adding new ones. Regular error notifications (`showError`, `useAction`) skip 429. Only `/auth/signin`, `/auth/register` and
-`/auth/register/challenge` show no toast (`NO_RATE_TOAST`): sign-in and registration show the 429 inline with a countdown; the other `/auth/*` calls (password, sessions) show the
+instead of adding new ones. Regular error notifications (`showError`, `useAction`) skip 429. Only `/auth/signin`, `/auth/register`,
+`/auth/register/challenge` (`NO_RATE_TOAST`) and the public share unlock `/public/shares/<token>/unlock` (`NO_RATE_TOAST_PATTERN`) show no toast: sign-in, registration and the unlock form show the 429 inline with a countdown; the other `/auth/*` calls (password, sessions) show the
 shared toast. Sending a file (XHR in `lib/upload.ts`) shows the same toast, and so does the per-user Telegram write
 budget (`TELEGRAM_WRITE_USER`: storage edits/photo/delete, file and folder deletes answer a plain `429 rate_limited`).
 
