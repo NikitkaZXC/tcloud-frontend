@@ -15,7 +15,8 @@ import { useAction } from '@/hooks/use-action'
 import { useMe } from '@/hooks/use-me'
 import { useStorages } from '@/hooks/use-storages'
 import { ACCESS_CHANGED } from '@/lib/access'
-import { api, ApiError, errorMessage } from '@/lib/api'
+import { api, errorMessage } from '@/lib/api'
+import { inviteError, revokeInvitation, storageInvitations, storageInvitationsKey } from '@/lib/invitations'
 import { copy } from '@/lib/clipboard'
 import { formatBytes, formatDate } from '@/lib/format'
 import { type Key, t } from '@/lib/i18n'
@@ -42,7 +43,7 @@ import {
   storageShares,
   updateShare,
 } from '@/lib/shares'
-import type { ShareClosed, ShareLink, StorageGrant } from '@/lib/types'
+import type { Invitation, ShareClosed, ShareLink, StorageGrant } from '@/lib/types'
 
 const CHANGED = [['shares'], ['my-shares'], ...ACCESS_CHANGED]
 
@@ -206,19 +207,26 @@ function People({ storageId, base, root }: { storageId: string; base: string; ro
   const [preset, setPreset] = useState<Preset>('view')
   const shown = grants.data?.filter((grant) => grant.path === base || grant.path.startsWith(`${base}/`))
 
+  const invitations = useQuery({ queryKey: storageInvitationsKey(storageId), queryFn: () => storageInvitations(storageId) })
+  const invited = invitations.data?.filter((invitation) => invitation.path === base || invitation.path.startsWith(`${base}/`))
   const put = useAction(
-    () => api.put<StorageGrant>(`/storages/${storageId}/grants`, { login, path: [base, folder.replace(/^\/+|\/+$/g, '')].filter(Boolean).join('/'), recursive: true, ...PRESETS[preset] }),
+    () => api.put<Invitation>(`/storages/${storageId}/grants`, { login, path: [base, folder.replace(/^\/+|\/+$/g, '')].filter(Boolean).join('/'), recursive: true, ...PRESETS[preset] }),
     {
       invalidate: [key, ...ACCESS_CHANGED],
-      success: t('user.granted'),
+      success: t('invitations.sent'),
       onSuccess: () => {
         setLogin('')
         setFolder('')
       },
-      describe: (error) => (error instanceof ApiError && error.code === 'user_not_found' ? t('share.userNotFound') : errorMessage(error)),
     },
   )
   const revoke = useAction((grant: StorageGrant) => api.del(`/storages/${storageId}/grants/${grant.id}`), { invalidate: [key, ...ACCESS_CHANGED], success: t('user.revoked') })
+  const change = useAction(({ grant, preset }: { grant: StorageGrant; preset: Preset }) => api.patch<StorageGrant>(`/storages/${storageId}/grants/${grant.id}`, { recursive: true, ...PRESETS[preset] }), {
+    invalidate: [key, ...ACCESS_CHANGED],
+    success: t('common.saved'),
+  })
+  const withdraw = useAction((invitation: Invitation) => revokeInvitation(storageId, invitation.id), { invalidate: ACCESS_CHANGED, success: t('invitations.revoked') })
+  const limited = inviteError(put.error)
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -229,7 +237,21 @@ function People({ storageId, base, root }: { storageId: string; base: string; ro
     <div className="grid gap-3">
       <p className="fx-label">{t('shares.people')}</p>
       {grants.error && <p className="text-sm text-destructive">{errorMessage(grants.error)}</p>}
-      {shown && <GrantList grants={shown} onRevoke={(grant) => revoke.mutate(grant)} />}
+      {shown && <GrantList grants={shown} onRevoke={(grant) => revoke.mutate(grant)} onPreset={(grant, preset) => change.mutate({ grant, preset })} />}
+      {!!invited?.length && (
+        <ul aria-label={t('invitations.open')} className="grid divide-y">
+          {invited.map((invitation) => (
+            <li key={invitation.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
+              <span className="min-w-0 flex-1 truncate">{invitation.login}</span>
+              <span className="text-xs text-muted-foreground">{invitation.folder || '/'}</span>
+              <Badge variant="outline">{t('invitations.pending')}</Badge>
+              <Button variant="ghost" size="icon-sm" aria-label={t('invitations.revoke', { login: invitation.login })} onClick={() => withdraw.mutate(invitation)}>
+                <Trash2Icon />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
       <form onSubmit={submit} className="grid gap-3">
         <div className="grid gap-2 sm:grid-cols-2">
           <Input value={login} onChange={(e) => setLogin(e.target.value)} placeholder={t('share.login')} aria-label={t('share.login')} autoComplete="off" required />
@@ -237,8 +259,13 @@ function People({ storageId, base, root }: { storageId: string; base: string; ro
         </div>
         <Choice label={t('shares.preset')} value={preset} options={PRESET_LABELS} onChange={setPreset} />
         <Button type="submit" className="justify-self-start" disabled={put.isPending}>
-          {t('share.add')}
+          {t('invitations.invite')}
         </Button>
+        {limited && (
+          <p role="alert" className="text-sm text-destructive">
+            {limited}
+          </p>
+        )}
       </form>
     </div>
   )

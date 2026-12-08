@@ -4,6 +4,7 @@ import {
   KeyRoundIcon,
   ListChecksIcon,
   LogOutIcon,
+  MailIcon,
   MenuIcon,
   MoonIcon,
   PanelLeftCloseIcon,
@@ -16,6 +17,7 @@ import {
   XIcon,
 } from 'lucide-react'
 import { type ComponentType, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { Dialog as DialogPrimitive } from 'radix-ui'
 import { Link, Navigate, NavLink, Outlet, useLocation, useSearchParams } from 'react-router'
 import { SearchBar } from '@/components/search-bar'
@@ -31,6 +33,7 @@ import { isAdmin, logout, useMe, useSignedOut } from '@/hooks/use-me'
 import { useStorageActivity, useStorageIo, useStorages } from '@/hooks/use-storages'
 import { ApiError, errorMessage, showError } from '@/lib/api'
 import { openPalette } from '@/lib/commands'
+import { INVITATIONS_KEY, INVITATIONS_POLL_MS, myInvitations } from '@/lib/invitations'
 import { load, save } from '@/lib/prefs'
 import { isUnavailable, storageName } from '@/lib/names'
 import { migrateLegacy, updateSettings } from '@/lib/settings'
@@ -49,12 +52,14 @@ function Item({
   icon: Icon,
   collapsed,
   onNavigate,
+  badge = 0,
 }: {
   to: string
   label: string
   icon: ComponentType<{ className?: string }>
   collapsed: boolean
   onNavigate: () => void
+  badge?: number
 }) {
   return (
     <NavLink
@@ -65,6 +70,11 @@ function Item({
     >
       <Icon className="size-[1.125rem] shrink-0" />
       <span className={cn('truncate', collapsed && 'sr-only')}>{label}</span>
+      {badge > 0 && (
+        <span className={cn('fx-label text-primary tabular-nums', collapsed ? 'absolute top-0 right-1' : 'ml-auto')} aria-label={t('invitations.count', { n: badge })}>
+          {badge}
+        </span>
+      )}
     </NavLink>
   )
 }
@@ -176,6 +186,7 @@ function Sidebar({
   const list = useRef<HTMLDivElement>(null)
   const pill = useRef<HTMLDivElement>(null)
   const storages = useStorages()
+  const invitations = useQuery({ queryKey: INVITATIONS_KEY, queryFn: myInvitations, enabled: me.role === 'user', refetchInterval: INVITATIONS_POLL_MS })
   const admin = [
     { to: '/users', label: t('nav.users'), icon: UsersIcon, show: isAdmin(me) },
     { to: '/telegram', label: 'Telegram', icon: SendIcon, show: me.role === 'root' },
@@ -250,6 +261,7 @@ function Sidebar({
           </Link>
           {!collapsed && <StorageLinks onNavigate={onNavigate} />}
           <Item to="/tasks" label={t('nav.tasks')} icon={ListChecksIcon} collapsed={collapsed} onNavigate={onNavigate} />
+          {me.role === 'user' && <Item to="/invitations" label={t('nav.invitations')} icon={MailIcon} collapsed={collapsed} onNavigate={onNavigate} badge={invitations.data?.length} />}
           <Item to="/settings" label={t('nav.settings')} icon={SettingsIcon} collapsed={collapsed} onNavigate={onNavigate} />
           {admin.length > 0 && (
             <div role="group" aria-labelledby="nav-admin" className="fx-dotted mt-2 grid gap-1 border-t pt-2">

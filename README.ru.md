@@ -28,7 +28,7 @@ flowchart LR
 ## Основные ручки
 
 Страницы (`src/App.tsx`): `/login`, `/register`, `/dashboard`, `/files` (хранилища; `?path=` — папка), `/search`, `/tasks`,
-`/account`, `/settings`, `/users`, `/users/:id` (admin), `/telegram` (root), `/s/:token` (публичная ссылка, без аккаунта).
+`/invitations` (пользователи), `/account`, `/settings`, `/users`, `/users/:id` (admin), `/telegram` (root), `/s/:token` (публичная ссылка, без аккаунта).
 
 | Ручка бэкенда (`/api…`) | Зачем |
 |---|---|
@@ -44,7 +44,8 @@ flowchart LR
 | `POST /folders/archive`, `/folders/archive/selection`, `GET /tasks/{id}/archive` | архив папки или выбранного |
 | `GET /tasks?ids=`, `/tasks/counts`, `POST /tasks/{id}/cancel\|retry\|priority` | задачи браузера |
 | `GET/POST /users`, `POST /users/{id}/approve`, `/users/{id}/grants`, `/users/{id}/api-keys` | пользователи, одобрение заявок, доступы, ключи |
-| `GET/PUT /storages/{id}/grants`, `DELETE /storages/{id}/grants/{grant_id}` | владельцы делятся своими хранилищами |
+| `GET/PUT /storages/{id}/grants` (`PUT` = приглашение, `202`), `PATCH/DELETE /storages/{id}/grants/{grant_id}`, `GET /storages/{id}/invitations`, `DELETE …/invitations/{id}` | владельцы приглашают людей и управляют доступами |
+| `GET /invitations`, `POST /invitations/{id}/accept`, `DELETE /invitations/{id}` | приглашённый принимает или отклоняет |
 | `POST/GET /shares`, `PATCH/DELETE /shares/{id}`, `POST /shares/close`, `GET /storages/{id}/shares` | публичные ссылки, закрытие доступа |
 | `GET /storages/{id}/access?path=` | кто имеет доступ к хранилищу или папке (панель «Доступ») |
 | `GET /public/shares/{token}` (+ `/unlock`, `/items`, `/files/{id}/download\|thumb`, `/uploads`) | публичная страница `/s/:token` |

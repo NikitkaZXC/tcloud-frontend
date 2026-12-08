@@ -318,10 +318,15 @@ meanwhile). Passwords of new or changed links take 8–256 characters (`minLengt
   modes). `POST /api/shares` returns the token once: the dialog shows `${location.origin}/s/<token>` in a read-only
   field with «Copy» and a note that it will not be shown again. The token lives only in that component's state and is
   dropped when the dialog closes; it is never cached or stored.
-- **People** (folders and storages, not files): the storage's grants filtered to this folder and below, shown as presets
-  (`PRESETS`: View = read, Upload = upload, Edit = read + upload + delete, all recursive; anything else shows the raw
-  flags); the form takes a login, an optional subfolder and a preset → `PUT /api/storages/{id}/grants` (a repeated
-  `PUT` on the same folder replaces the grant). The user page keeps the raw checkboxes (`GrantFlags`).
+- **People** (folders and storages, not files): the storage's accepted grants filtered to this folder and below, each
+  with preset buttons (`PRESETS`: View = read, Upload = upload, Edit = read + upload + delete, all recursive; a grant
+  with other flags has none pressed) → `PATCH /api/storages/{id}/grants/{grant_id}`, and revoke. The form takes a login,
+  an optional subfolder and a preset and **invites** → `PUT /api/storages/{id}/grants` answers `202 {status: "invited"}`
+  the same way whether the login exists or not, so the dialog always says «Invitation sent» and never hints at the
+  login; a repeated invite refreshes it. Open invitations (`GET /api/storages/{id}/invitations`, query
+  `storage-invitations/<storage id>`, filtered to this folder and below) show as «invited» rows with withdraw
+  (`DELETE …/invitations/{id}`). `429 rate_limited` (20 invitations per hour) shows an inline note under the form next to
+  the shared toast. Admins still grant directly on the user page (`PUT /api/users/{id}/grants`, raw `GrantFlags`).
 - **Close access**: destructive confirm → `POST /api/shares/close` (`{path}`: every link and every user grant on this
   folder and below; `{file_id}`: the file's links) → toast with the counts.
 - **My links** card on `/account`: `GET /api/shares` (links the user created on storages they still manage) with the same rows.
@@ -337,7 +342,8 @@ folder or storage card that folder/storage, for a file the current folder.
 
 `AccessDialog` («Access», shield button in the folder toolbar next to «Share» and on storage cards) →
 `GET /api/storages/{id}/access?path=` (query `['access', storageId, path]`, only while open): a flat list, one row per
-user grant or active link: who (login / link label), rights (preset or flags, link mode; «folder files only» for a
+user grant, active link or open invitation (`kind: "invitation"`, «<login> — invited», mail icon, revoke =
+`DELETE /api/storages/{id}/invitations/{id}`): who (login / link label), rights (preset or flags, link mode; «folder files only» for a
 non-recursive grant), the target type and its relation to the opened folder: «this folder» / «this storage» (`self`),
 «nested: <path>» (`inside`), «inherited from <path>» (`above`; the storage name for the root). Clicking the relation
 navigates to that folder (a file entry → its folder). Revoke (confirm): users → `DELETE /api/storages/{id}/grants/{id}`,
@@ -369,6 +375,14 @@ and every call uses `request(..., {retry: false})` so a visitor's own session is
   minus the bytes already accepted on this page; server errors (`413 too_large` / `share_quota_exceeded`, `429`,
   `429 send_quota_exceeded` = the link creator's Telegram send quota, with its window and retry time) show under the file.
 - Names are rendered only as React text.
+
+## Invitations
+
+`/invitations` (`pages/invitations.tsx`, lazy; sidebar item only for `user` accounts, since only active users can be
+invited, with the open count as a badge: query `invitations`, polled every `INVITATIONS_POLL_MS` 60 s):
+`GET /api/invitations` → one row per invitation: folder («Whole storage» for the root), rights, inviter, expiry,
+«Accept» (`POST /api/invitations/{id}/accept` → the grant; invalidates `invitations`, `storages`, `me`) and «Decline»
+(`DELETE /api/invitations/{id}`). The storage name is unknown until the invitation is accepted.
 
 ## Users
 

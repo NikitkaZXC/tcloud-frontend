@@ -28,7 +28,7 @@ flowchart LR
 ## Main endpoints
 
 Pages (`src/App.tsx`): `/login`, `/register`, `/dashboard`, `/files` (storages; `?path=` is a folder), `/search`, `/tasks`,
-`/account`, `/settings`, `/users`, `/users/:id` (admin), `/telegram` (root), `/s/:token` (public share link, no account).
+`/invitations` (users), `/account`, `/settings`, `/users`, `/users/:id` (admin), `/telegram` (root), `/s/:token` (public share link, no account).
 
 | Backend endpoint (`/api…`) | Purpose |
 |---|---|
@@ -44,7 +44,8 @@ Pages (`src/App.tsx`): `/login`, `/register`, `/dashboard`, `/files` (storages; 
 | `POST /folders/archive`, `/folders/archive/selection`, `GET /tasks/{id}/archive` | archive a folder or a selection |
 | `GET /tasks?ids=`, `/tasks/counts`, `POST /tasks/{id}/cancel\|retry\|priority` | browser tasks |
 | `GET/POST /users`, `POST /users/{id}/approve`, `/users/{id}/grants`, `/users/{id}/api-keys` | users, sign-up approval, grants, keys |
-| `GET/PUT /storages/{id}/grants`, `DELETE /storages/{id}/grants/{grant_id}` | storage owners share their storages |
+| `GET/PUT /storages/{id}/grants` (`PUT` = invite, `202`), `PATCH/DELETE /storages/{id}/grants/{grant_id}`, `GET /storages/{id}/invitations`, `DELETE …/invitations/{id}` | storage owners invite people and manage grants |
+| `GET /invitations`, `POST /invitations/{id}/accept`, `DELETE /invitations/{id}` | invitee accepts or declines |
 | `POST/GET /shares`, `PATCH/DELETE /shares/{id}`, `POST /shares/close`, `GET /storages/{id}/shares` | public share links, close access |
 | `GET /storages/{id}/access?path=` | who has access to a storage or folder (access panel) |
 | `GET /public/shares/{token}` (+ `/unlock`, `/items`, `/files/{id}/download\|thumb`, `/uploads`) | the public `/s/:token` page |

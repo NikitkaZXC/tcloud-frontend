@@ -3,14 +3,19 @@ import { t } from './i18n'
 import { MODE_LABELS, modeOf, PRESET_LABELS, presetOf } from './shares'
 import type { AccessEntry } from './types'
 
-export const ACCESS_CHANGED = [['folder'], ['storages'], ['access']]
+export const ACCESS_CHANGED = [['folder'], ['storages'], ['access'], ['storage-invitations']]
 
 export const accessKey = (storageId: string, path: string) => ['access', storageId, path] as const
 
 export const storageAccess = (storageId: string, path: string) => api.get<AccessEntry[]>(`/storages/${storageId}/access`, { path })
 
-export const revokeAccess = (storageId: string, entry: Pick<AccessEntry, 'kind' | 'id'>) =>
-  api.del(entry.kind === 'user' ? `/storages/${storageId}/grants/${entry.id}` : `/shares/${entry.id}`)
+const REVOKE: Record<AccessEntry['kind'], (storageId: string, id: string) => string> = {
+  user: (storageId, id) => `/storages/${storageId}/grants/${id}`,
+  invitation: (storageId, id) => `/storages/${storageId}/invitations/${id}`,
+  link: (_, id) => `/shares/${id}`,
+}
+
+export const revokeAccess = (storageId: string, entry: Pick<AccessEntry, 'kind' | 'id'>) => api.del(REVOKE[entry.kind](storageId, entry.id))
 
 export function entryFolder(entry: Pick<AccessEntry, 'type' | 'path'>): string {
   return entry.type === 'file' ? entry.path.split('/').slice(0, -1).join('/') : entry.path
@@ -31,5 +36,6 @@ export function rightsText(entry: AccessEntry): string {
 
 export function whoText(entry: AccessEntry): string {
   if (entry.kind === 'user') return entry.user?.login ?? '—'
+  if (entry.kind === 'invitation') return t('access.invited', { login: entry.invitation?.login ?? '—' })
   return entry.link?.label || t('shares.untitled')
 }

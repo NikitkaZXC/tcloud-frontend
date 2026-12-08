@@ -330,8 +330,23 @@ export interface Access {
   links: AccessMark | null
 }
 
+export interface Invitation {
+  status: 'invited'
+  id: string
+  storage_id: string
+  folder: string
+  path: string
+  login: string
+  recursive: boolean
+  can_read: boolean
+  can_upload: boolean
+  can_delete: boolean
+  expires_at: string
+  inviter_login: string | null
+}
+
 export interface AccessEntry {
-  kind: 'user' | 'link'
+  kind: 'user' | 'link' | 'invitation'
   id: string
   type: ShareKind
   path: string
@@ -345,6 +360,7 @@ export interface AccessEntry {
   can_delete: boolean
   user: { id: string; login: string } | null
   link: ShareLink | null
+  invitation?: { id: string; login: string; expires_at: string } | null
 }
 
 export interface ShareLink {

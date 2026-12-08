@@ -49,6 +49,7 @@ flowchart LR
         files["/files<br/>FilesPage"]
         search["/search<br/>SearchPage (lazy)"]
         tasks["/tasks<br/>TasksPage (lazy)"]
+        invitations["/invitations<br/>InvitationsPage (lazy)"]
         account["/account<br/>AccountPage (lazy)"]
         settings["/settings<br/>SettingsPage (lazy)"]
         users["/users<br/>UsersPage (lazy)"]

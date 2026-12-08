@@ -74,7 +74,7 @@ describe('ShareDialog', () => {
     await user.click(screen.getByText('open'))
     await user.type(await screen.findByLabelText('Логин пользователя'), 'bob')
     await user.click(screen.getByRole('button', { name: 'Редактирование' }))
-    await user.click(screen.getByRole('button', { name: 'Выдать доступ' }))
+    await user.click(screen.getByRole('button', { name: 'Пригласить' }))
     await waitFor(() => expect(sent(fetch, 'PUT')).toEqual([['/api/storages/s1/grants', { login: 'bob', path: 'tcloud/s1/docs', recursive: true, can_read: true, can_upload: true, can_delete: true }]]))
   })
 
