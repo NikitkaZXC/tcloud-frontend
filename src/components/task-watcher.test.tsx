@@ -1,8 +1,9 @@
 import { QueryClient } from '@tanstack/react-query'
-import { waitFor } from '@testing-library/react'
+import { act, waitFor } from '@testing-library/react'
 import { toast } from 'sonner'
 import { afterEach, expect, it, vi } from 'vitest'
 import { isPending, trackTask } from '@/lib/tasks'
+import { finishSending, startSending } from '@/lib/upload'
 import { json, renderApp } from '@/test-utils'
 import { TaskWatcher } from './task-watcher'
 
@@ -25,4 +26,22 @@ it('reports a finished upload once and refreshes its folders, storages and searc
   expect(keys()).not.toContain('["folder","tcloud/s/a"]')
   await waitFor(() => expect(keys()).toEqual(expect.arrayContaining(['["task-counts"]', '["folder","tcloud/s/a"]', '["folder","tcloud/s"]', '["storages"]', '["account"]', '["search"]', '["mimes"]'])), { timeout: 3000 })
   expect(toast.success).toHaveBeenCalledTimes(1)
+})
+
+it('asks before closing only while bytes are still being sent', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => json(200, [])))
+  renderApp(<TaskWatcher />)
+  const closing = () => {
+    const event = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+  expect(closing()).toBe(false)
+  let id = 0
+  act(() => {
+    id = startSending('tcloud/s/a.bin', 10)
+  })
+  await waitFor(() => expect(closing()).toBe(true))
+  act(() => finishSending(id))
+  await waitFor(() => expect(closing()).toBe(false))
 })

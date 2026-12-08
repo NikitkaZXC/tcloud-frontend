@@ -693,6 +693,7 @@ export const en: Record<Key, Entry> = {
   'uploads.attention': { one: '{n} needs attention', other: '{n} need attention' },
   'uploads.empty': 'No uploads',
   'uploads.show': 'Show',
+  'uploads.onServer': 'On the server — you can close the tab',
   'uploads.paused': 'paused — pick the file again',
   'uploads.pausedFound': { one: '{n} unfinished upload — pick the file to resume', other: '{n} unfinished uploads — pick the files to resume' },
   'uploads.pickFile': 'Pick file',

@@ -272,6 +272,7 @@ function UploadsList() {
       ))}
       {tasks.map((task) => {
         const finished = task.status === 'failed' || task.status === 'cancelled'
+        const onServer = !finished && !task.cancel_requested && t('uploads.onServer')
         return (
           <Row
             key={task.id}
@@ -279,7 +280,7 @@ function UploadsList() {
           where={where(task.path)}
             label={taskLabel(task)}
             fraction={finished ? undefined : stepFraction(task)}
-            meta={isMeasured(task) ? speedText(task.speed, task.eta) : undefined}
+            meta={[onServer, isMeasured(task) && speedText(task.speed, task.eta)].filter(Boolean).join(' · ') || undefined}
             steps={taskTrail(task)}
             error={task.status === 'failed' ? (task.error ? errorText(task.error) : statusLabel('failed')) : undefined}
             muted={task.status === 'cancelled'}
