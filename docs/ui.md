@@ -101,7 +101,9 @@ center holds the logo (`favicon.svg`, 22 %, `excavate`, error correction `H`), a
   attention". It opens `UploadsDialog` (one shadcn `Dialog` mounted in `Layout`, opened by the `tcloud:uploads` window
   event, `openUploads` in `lib/commands.ts`; the "N unfinished uploads" toast opens it too) with every upload of the
   user, whatever folder is open: file name and its folder (`humanPath`), step, bar, phase chain, speed, per-item cancel,
-  "Cancel all", "Pick file" to resume a paused chunked upload, errors and the "Forget" cross. The upload state is
+  "Cancel all", "Pick file" to resume a paused chunked upload, errors and the "Forget" cross. A queued/running task (bytes already
+  on the server) adds "On the server — you can close the tab" to its row; only items still sending keep the close
+  warning. The upload state is
   module-global (`lib/upload.ts`, `lib/tasks.ts`), so navigating between folders never cancels an upload.
 - **Command palette** (`Ctrl/Cmd+K` or a button, `components/command-palette.tsx`): pages, storages, subfolders of the
   current listing (from the cache), file and folder search through the API, and folder actions (upload files/folder/by

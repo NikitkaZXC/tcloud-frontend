@@ -91,7 +91,14 @@ sequenceDiagram
 
 - Sending progress lives only in the tab's memory (`useSending`); each item has its own `AbortController`
   (`startSending`/`sendingSignal`/`cancelSending` in `lib/upload.ts`). While the list is not empty, `TaskWatcher` adds a
-  `beforeunload` handler so the browser asks before closing.
+  `beforeunload` handler so the browser asks before closing (cancelled items and paused chunked sessions do not count).
+  An item leaves the list when the response to the last request arrives (`POST /api/uploads` or the last chunk `PUT`
+  → `202` with the task). The backend answers right after it has written the body to disk, created the task in Redis
+  and published it to the `uploads.prepare` queue; the scan and the Telegram send run later in Celery. Only then is
+  the task id known and tracked (`trackTask`), so the warning ends with the response, not with the last byte. From
+  that moment the task row in the uploads panel says "On the server — you can close the tab" (`uploads.onServer`,
+  for queued/running tasks without a cancel request); after reopening the tab the tracked task keeps its progress
+  and result.
 - URLs: `parseUrlLines` (a line is `url` or `url | name`; split at the first " | " with spaces, so a `|` inside the URL
   and " | " in the name do not interfere; the default name is the last path segment, broken `%` sequences stay as is) →
   `POST /api/uploads/batch {items}`; for each item with a `task`, `setQueryData(['task', id], task)` and `trackTask`;
