@@ -43,7 +43,7 @@ server {
         proxy_send_timeout 1h;
     }
 
-    location ~ ^/api/(uploads|uploads/sessions/[^/]+|storages/[^/]+/photo|public/shares/[^/]+/uploads)$ {
+    location ~ ^/api/(uploads|uploads/sessions/[^/]+|uploads/torrents/file|storages/[^/]+/photo|public/shares/[^/]+/uploads)$ {
         gzip_types application/json;
         proxy_pass ${API_UPSTREAM};
         proxy_set_header Host $http_host;

@@ -21,6 +21,8 @@ export const PHASE_OF: Record<TaskStep, Phase> = {
   finishing: 'send',
   queued_for_archive: 'archive',
   archiving: 'archive',
+  fetching_metadata: 'download',
+  choosing_files: 'download',
 }
 
 export const MEASURED: TaskStep[] = ['downloading', 'analyzing', 'scanning', 'encrypting', 'sending', 'archiving']
@@ -46,7 +48,7 @@ export const clearHints = () => hints.clear()
 export function taskPhases(task: Pick<Task, 'step' | 'archive' | 'source'>, hint?: Hint): Phase[] {
   if (task.archive || task.source === 'archive') return ['archive']
   const current = task.step ? PHASE_OF[task.step] : null
-  const url = task.source ? task.source === 'url' : current === 'download'
+  const url = task.source ? task.source === 'url' || task.source === 'torrent' : current === 'download'
   const encrypt = hint ? hint.encrypt : current === 'encrypt'
   const phases: (Phase | false)[] = [task.source === 'device' && 'upload', url && 'download', 'check', encrypt && 'encrypt', 'send']
   return phases.filter((phase): phase is Phase => !!phase)

@@ -10,6 +10,7 @@ import {
   FolderUpIcon,
   LayoutGridIcon,
   LinkIcon,
+  MagnetIcon,
   ListIcon,
   LockIcon,
   MoreHorizontalIcon,
@@ -57,6 +58,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { UploadDialog, UrlUploadDialog } from '@/components/upload-dialog'
+import { TorrentDialog } from '@/components/torrent-dialog'
 import { useAction } from '@/hooks/use-action'
 import { useMedia } from '@/hooks/use-media'
 import { cn } from '@/lib/utils'
@@ -223,6 +225,7 @@ export function FolderView({ path }: { path: string }) {
   const { data: me } = useMe()
   const [files, setFiles] = useState<Picked[]>([])
   const [urlOpen, setUrlOpen] = useState(false)
+  const [torrentOpen, setTorrentOpen] = useState(false)
   const [folderOpen, setFolderOpen] = useState(false)
   const [dragging, setDragging] = useState(false)
   const settings = useSettings()
@@ -723,6 +726,9 @@ export function FolderView({ path }: { path: string }) {
         <Button variant="outline" onClick={() => setUrlOpen(true)}>
           <LinkIcon /> <span className="max-sm:sr-only">{t('folder.byLink')}</span>
         </Button>
+        <Button variant="outline" onClick={() => setTorrentOpen(true)}>
+          <MagnetIcon /> <span className="max-sm:sr-only">{t('folder.torrent')}</span>
+        </Button>
         {manages && (
           <>
             <Button variant="outline" onClick={() => setSharing({ target: { path }, name: here })}>
@@ -887,6 +893,7 @@ export function FolderView({ path }: { path: string }) {
       <FileDialog file={opened} onClose={() => setOpened(null)} />
       <UploadDialog folder={path} files={files} onClose={() => setFiles([])} />
       <UrlUploadDialog folder={path} open={urlOpen} onOpenChange={setUrlOpen} />
+      <TorrentDialog folder={path} open={torrentOpen} onOpenChange={setTorrentOpen} />
       <NewFolderDialog parent={path} open={folderOpen} onOpenChange={setFolderOpen} />
       {accessOf && <AccessDialog storageId={storageId} path={accessOf.path} name={accessOf.name} storage={storageName(storage)} open onOpenChange={(next) => !next && setAccessOf(null)} />}
       {sharing && <ShareDialog storageId={storageId} target={sharing.target} name={sharing.name} root={'path' in sharing.target && isRoot} open onOpenChange={(next) => !next && setSharing(null)} />}

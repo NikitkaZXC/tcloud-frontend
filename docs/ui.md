@@ -210,6 +210,9 @@ Groups:
   files for everyone (`uploads.previews`), antivirus scanning for everyone (`uploads.antivirus`, off = every upload is
   accepted unscanned with the warning `scan_skipped`, the upload dialogs hide "Skip antivirus scan") and the maximum file size `uploads.max_file_size` in MiB with a "Save"
   button (0 or empty means no limit; larger files get `413 too_large` with the limit).
+- **Torrents** (root only, `torrents.*`, each a number with "Save"): largest torrent (MiB, 0 = disk only), files per
+  torrent (1–10000), unfinished torrents per user and on the server (0 = unlimited), stall, metadata and choice timeouts
+  in minutes, largest `.torrent` file (KiB, ≤ 16384). Meaning in `tcloud-backend/docs/flows/torrents.md`.
 - **Archives**: format, priority. **Telegram**: `telegram.chat_folder` puts storage channels into a "TCloud" chat folder
   (turning it off deletes the folder, the channels stay). **Extras** (`fx_*`), **Webhooks**.
 - **Interface**: theme, language, start page, folder view, files per page, task filter, animations, delete
@@ -217,7 +220,7 @@ Groups:
 
 How they apply:
 
-- Upload dialogs (files, drag and drop, Ctrl+V, folders, URLs) take values from `uploads` (`uploadOptions`) and change
+- Upload dialogs (files, drag and drop, Ctrl+V, folders, URLs, torrents) take values from `uploads` (`uploadOptions`) and change
   only for that upload; archive menus put `archives.format` first and send `archives.priority`.
 - Only admin and root can choose `high` priority (`isAdmin`): for others the "high, admins only" item is disabled in
   settings, the upload dialog and on Tasks. A `high` saved earlier by a `user` is silently lowered to `normal` by the

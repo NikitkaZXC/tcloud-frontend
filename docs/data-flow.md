@@ -14,6 +14,8 @@ Every request goes through `api.*` (`src/lib/api.ts`). The `QueryClient` default
 | `['storages']` | `GET /storages` | `hooks/use-storages.ts` | `staleTime` 5 s (`STORAGES_STALE_MS`): own changes invalidate at once, other people's show up within 5 s on the next mount |
 | `['folder', path, {sort_by, sort_order, folders_first, lang, limit}]` (`listingKey`) | `GET /folders?path=&sort_by=&sort_order=&folders_first=&lang=&limit=&cursor=` | `components/folder-view.tsx` (`useInfiniteQuery`) | pages of `limit` = `interface.page_size` (20/50/100/200, default 20; `pageSizeOf`, the `tcloud.page_size` copy while the server omits the field), the next one by `next_cursor` when the sentinel under the list enters the `IntersectionObserver` with a 600 px margin (or via the "Show more" button); the order comes from the backend, the client does not sort; totals (`size`, `total_files`, `total_folders`, `direct_files`) are only in the first page, cursor pages carry `null`, and the header and "N of M selected" read them through `listingTotals`; a new sort/language/page size = a new key = back to the first page (`placeholderData` keeps the old list until the answer); invalidation refetches the loaded pages one by one from the first (fresh cursors) without resetting the scroll; the palette reads the cache by the `listingKey` of the current sort; mouse hover (`pointerType === 'mouse'`, not touch) or keyboard focus (`:focus-visible`) on a folder link runs `prefetchInfiniteQuery` for its first page with the same `listingKey`/`limit`/sort (`listingOf`, freshness `PREFETCH_STALE_MS` 10 s, so hovering again sends no request); on navigation the page renders from the cache and refreshes in the background |
 | `['task', id]` | `GET /tasks?ids=…` (batched by `taskLoader`) | `hooks/use-tasks.ts` (`useQueries`) | `refetchInterval` 5 s for `queued`, 1 s otherwise (`pollInterval`), until `done/failed/cancelled`; finished ones get `staleTime: Infinity` |
+| `['torrent', id]` | `GET /uploads/torrents/{id}` | `components/torrent-dialog.tsx` | every 1.5 s until `files` arrive, then 5 s while the chooser is open, stops when the task is finished; seeded by the add answer |
+| `['batch', id]` | `GET /tasks?batch_id={id}` | `hooks/use-tasks.ts` (`useBatch`): torrent rows in the uploads panel, `TorrentBatch` in `TaskWatcher` | every 3 s until every child is finished; start and cancel invalidate it |
 | `['task-counts']` | `GET /tasks/counts` | `hooks/use-tasks.ts` (`useTaskCounts`), `pages/dashboard.tsx` | `refetchInterval` 5 s; `TaskWatcher` invalidates per batch |
 | `['storage-activity']` | `GET /storages/activity` | `hooks/use-storages.ts` (`useStorageIo`) | `refetchInterval` 500 ms while any lamp is lit, otherwise 3 s (not polled in the background); `markRead` → `refetch` after 300 ms; merged with the local lamps by `mergeIo`; after a local operation ends, the server's view of it is ignored until an answer later than the end + 1 s (`freshServerIo`) |
 | `['search', apiQuery]` | `GET /files/search?…` | `hooks/use-search.ts` (`useInfiniteQuery`) | `enabled: hasCriteria`, `retry: false`, pages by `offset`; `lang` (the UI language) is part of `apiQuery`, the name order comes from the backend |
@@ -132,7 +134,9 @@ flowchart LR
         mirror["tcloud.mirror"]
         layout["tcloud.dashboard.layout<br/>tcloud.dashboard.hidden"]
         cols["tcloud.file_columns<br/>tcloud.page_size"]
+        targets["tcloud.torrents.targets"]
     end
+    torrents["lib/torrents.ts<br/>rememberTarget / targetOf"] <--> targets
     settings["lib/settings.ts<br/>useSettings"] -- "theme, language" --> mirror
     tasks["lib/tasks.ts<br/>useTrackedTasks: id[]"] <--> tasksLs
     sending["lib/upload.ts<br/>useSending: Sending[] (tab memory)"]
@@ -152,7 +156,8 @@ Each store is a module variable + a `Set` of listeners + `useSyncExternalStore`.
 (`tcloud.sidebar`, `tcloud.onboarding.dismissed`, `tcloud.dashboard.layout` / `tcloud.dashboard.hidden` as copies of
 `interface.dashboard_layout` / `interface.dashboard_hidden`, `tcloud.file_columns` / `tcloud.page_size` as copies of
 `interface.file_columns` / `interface.page_size`; all read only when the server omitted the field) are conveniences,
-accessed through `lib/prefs.ts` or `try/catch`.
+accessed through `lib/prefs.ts` or `try/catch`. `tcloud.torrents.targets` is state, not a pref: the target folder of
+each added torrent (tagged `user_id`, last 20), so the uploads panel can reopen the file chooser.
 
 ## Settings
 

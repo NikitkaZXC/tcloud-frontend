@@ -10,7 +10,7 @@ on the server.
 ## Entry points
 
 All files from the device reach `UploadDialog` (`components/upload-dialog.tsx`) through the `files` state in
-`FolderView` (`components/folder-view.tsx`). URLs go to `UrlUploadDialog`.
+`FolderView` (`components/folder-view.tsx`). URLs go to `UrlUploadDialog`, torrents to `TorrentDialog`.
 
 ```mermaid
 flowchart LR
@@ -26,6 +26,9 @@ flowchart LR
     btnUrl["'By URL' button"] --> urlDialog
     dialog --> xhr["POST /api/uploads (XHR)<br/>one file at a time;<br/>> 64 MiB as a chunked session"]
     urlDialog --> batch["POST /api/uploads/batch"]
+    btnTorrent["'Torrent' button"] --> torrentDialog["TorrentDialog"]
+    torrentDialog --> addTorrent["POST /api/uploads/torrents {magnet}<br/>or /uploads/torrents/file (body)"]
+    addTorrent --> track
     archive["'Download folder' menu<br/>POST /api/folders/archive"] --> track
     sel["'Download as archive' for the selection<br/>POST /api/folders/archive/selection"] --> track
     retry["Tasks: 'Retry'<br/>POST /api/tasks/{id}/retry"] --> track
@@ -276,6 +279,59 @@ is formatted by `formatBytes`, e.g. `too_big_to_scan`; `scan_skipped` uses `task
 `requested` or `disabled`). An unknown code (and `other`) is shown as the backend's English
 text (`reason` / `message`). The code table is in `tcloud-backend/docs/flows/uploads.md`.
 
+### Torrents
+
+Backend flow: `tcloud-backend/docs/flows/torrents.md`. Entry point: the "Torrent" button in the folder toolbar opens
+`TorrentDialog` (`components/torrent-dialog.tsx`) for the current folder (any user who may upload there; a missing
+right surfaces as `403` on start).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant U as User
+    participant D as TorrentDialog
+    participant A as API
+    participant P as Uploads panel / TaskWatcher
+    U->>D: magnet link, or pick/drop a .torrent file
+    D->>A: POST /uploads/torrents {magnet} | POST /uploads/torrents/file (raw body)
+    A-->>D: 202 Torrent {task, files | null}
+    D->>D: setQueryData(['torrent', id], ['task', id]), rememberTarget(id, folder), trackTask(id)
+    loop while files is null (magnet): every 1.5 s
+        D->>A: GET /uploads/torrents/{id}
+    end
+    U->>D: tick files (all storable preselected), options, "Download"
+    D->>A: POST /uploads/torrents/{id}/start {path: folder, files, upload options}
+    A-->>D: 202 {task, items[{path, task, error}]}
+    D->>U: toast per item error, "Torrent started: N files"
+    P->>A: GET /tasks?ids=… (parent), GET /tasks?batch_id={id} (children, every 3 s)
+    A-->>P: parent done = handed over
+    P->>P: children finish → refresh folders; all done → forgetTask(parent)
+```
+
+- Choosing: `TorrentFiles` lists `files` with checkboxes; files with `skipped` (or `path: null`) are disabled with the
+  reason (`torrent.skipped.<reason>`); "Select all"/"Select none" act on the shown (filtered) files; a search field
+  appears above 50 files (`SEARCH_FROM`); at most 300 rows render (`MAX_ROWS`, "narrow the search"); the line above shows
+  "N of M selected · size" (`selectedSize`). `files` is always sent explicitly (sorted indices). The options are the
+  same `OptionsFields` as the other upload dialogs (admin-only flags hidden). The footer counts down
+  `waiting.seconds` of `torrent_files` (`deadline` from the query's `dataUpdatedAt`, `Countdown`) and has "Cancel
+  torrent" (`DELETE /uploads/torrents/{id}`).
+- The dialog can be closed at any point: the parent task is tracked like any task. The target folder is kept in
+  `localStorage` `tcloud.torrents.targets` (`rememberTarget`/`targetOf` in `lib/torrents.ts`, tagged `user_id`, last
+  20, cleared by `forgetLocalUser`), so the panel can reopen the chooser for that folder.
+- Uploads panel: the parent row (`TorrentRow`, `isTorrent` = `source: torrent` without `batch_id`) shows the torrent
+  name, the step (`fetching_metadata`, `choosing_files` with the countdown and a "Choose files" button that reopens
+  `TorrentDialog`, `downloading` with the bar, bytes, speed and peers/seeders from `task.torrent`); after start
+  (`task.path` is the target folder) it loads the children with `GET /tasks?batch_id=` (`useBatch`, query
+  `['batch', id]`, every 3 s until all are finished) and lists the unfinished ones (at most 50) as normal task rows under
+  it, plus "Files: done of total". The parent's cancel = `POST /tasks/{id}/cancel` (same as `DELETE`), children cancel
+  one by one.
+- `TaskWatcher`: a torrent parent that ends `done` is reported once ("Torrent downloaded — sending the files") but not
+  forgotten; a `TorrentBatch` per such parent polls the children, refreshes their folders as they finish and forgets the
+  parent with a "Torrent uploaded" toast when every child is `done`. If a child failed, the parent stays in the panel
+  with its children until "Forget". Children are never tracked themselves (a torrent can have thousands of files).
+- `429 too_many_torrents` is a quota code (plain error with the `limit` count, no shared rate-limit toast). The
+  `.torrent` body goes through the streaming nginx location (`/api/uploads/torrents/file`, no 1 MB cap).
+
 ### Steps and cancel in the upload widget
 
 `task.step` (the backend step code, table in `tcloud-backend/docs/flows/uploads.md`, "Steps") is labelled by
@@ -288,7 +344,7 @@ current step. The phase chain (`lib/steps.ts`):
 ```mermaid
 flowchart LR
     upload["upload<br/>XHR in the browser"] --> check
-    download["download<br/>queued_for_download, downloading"] --> check
+    download["download<br/>queued_for_download, downloading,<br/>fetching_metadata, choosing_files"] --> check
     check["check<br/>queued_for_prepare, analyzing,<br/>scanning, converting"] --> encrypt["encrypt<br/>encrypting, previewing"]
     check --> send
     encrypt --> send["send<br/>queued_for_telegram, sending, finishing"]
@@ -296,7 +352,7 @@ flowchart LR
 ```
 
 `taskPhases` takes only the phases that apply: an archive (`archive` or `source = archive`) has a single "build";
-"upload"/"download" depend on `task.source` (`device`/`url`), "encrypt" on the `hintTask(id, {encrypt})` hint that the
+"upload"/"download" depend on `task.source` (`device`/`url`/`torrent`), "encrypt" on the `hintTask(id, {encrypt})` hint that the
 dialogs keep in the tab's memory when the task is created. Without them (`source: null` on old tasks, no hint after a
 reload) the phases are guessed from the current step: "download" shows only while downloading, "encrypt" only while
 encrypting/previewing. `trail` fills the phases before the current one (`done`), the current one is `active`, for
@@ -313,7 +369,7 @@ errors.
 
 | Consumer | What it shows |
 |---|---|
-| `components/uploads.tsx` | sidebar indicator (`UploadsButton`, red with paused/failed) and panel (`UploadsDialog`): sends, paused sessions and non-archive `queued/running/failed/cancelled` tasks of every folder, with step, bar, phase chain, per-item cancel and "Cancel all" |
+| `components/uploads.tsx` | sidebar indicator (`UploadsButton`, red with paused/failed) and panel (`UploadsDialog`): sends, paused sessions and non-archive `queued/running/failed/cancelled` tasks of every folder, torrent parents (also `done` ones while their children upload) with their children, with step, bar, phase chain, per-item cancel and "Cancel all" |
 | `pages/tasks.tsx` | all tracked tasks, the step label (`stepLabel`, for failed/cancelled where it stopped), the `visibleTasks(tasks_filter)` filter (the toggle saves `interface.tasks_filter`), cancel/priority/retry/forget |
 | `pages/dashboard.tsx` | "Activity": rings by status from `GET /api/tasks/counts` (`useTaskCounts`, own tasks for 7 days, polled every 5 s; `taskRings`: with `tasks_filter = active_and_failed` without "done" and cancelled), progress of running tracked tasks, the first-run checklist (`lib/onboarding.ts`) |
 | `hooks/use-storages.ts` `useStorageIo` | storage read/write lamps: sends (not cancelled) + upload tasks = write, `archiving` = read, plus `GET /api/storages/activity` (anyone, while an operation runs + 1 s; polled every 500 ms while a lamp is lit, otherwise 3 s, only in a visible tab, `serverIo`/`mergeIo`); `markRead` (download/preview) queries the server at once; after a local operation ends, the server's `true` is ignored until a fresh answer (`endIo`/`freshServerIo`); short ones stay lit ≥ `IO_MIN_MS` (`lingerIo`) |

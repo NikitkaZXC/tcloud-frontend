@@ -7,8 +7,8 @@
 **English** | [Русский](README.ru.md)
 
 Web UI for [tcloud-backend](https://github.com/NikitkaZXC/tcloud-backend), a file storage built on top of Telegram
-channels. Storages, folders and files; uploads from the device (large files in resumable chunks), whole folders and by
-URL, with encryption; search; archives; task tracking; users, access grants, API keys; Telegram sign-in (root); a
+channels. Storages, folders and files; uploads from the device (large files in resumable chunks), whole folders, by
+URL and from torrents, with encryption; search; archives; task tracking; users, access grants, API keys; Telegram sign-in (root); a
 dashboard with system health. The UI is in Russian and English, pixel style, six themes.
 
 Vite + React 19 + TypeScript, Tailwind v4 + shadcn/ui, TanStack Query, react-router.
@@ -41,6 +41,7 @@ Pages (`src/App.tsx`): `/login`, `/register`, `/dashboard`, `/files` (storages; 
 | `GET /files/search`, `/files/search/mimes`, `DELETE /files/{id}` | search, formats, delete a file |
 | `GET /files/{id}/download`, `/files/{id}/thumb` | download, thumbnail |
 | `POST /uploads`, `/uploads/sessions` (+ `PUT/GET/DELETE /{id}`), `/uploads/batch` | file upload, chunked, by URL |
+| `POST /uploads/torrents` (+ `/file`), `GET/DELETE /uploads/torrents/{id}`, `POST …/{id}/start`, `GET /tasks?batch_id=` | torrents: add, choose files, progress |
 | `POST /folders/archive`, `/folders/archive/selection`, `GET /tasks/{id}/archive` | archive a folder or a selection |
 | `GET /tasks?ids=`, `/tasks/counts`, `POST /tasks/{id}/cancel\|retry\|priority` | browser tasks |
 | `GET/POST /users`, `POST /users/{id}/approve`, `/users/{id}/grants`, `/users/{id}/api-keys` | users, sign-up approval, grants, keys |

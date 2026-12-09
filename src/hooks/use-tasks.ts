@@ -25,3 +25,14 @@ export function useTasks(ids: string[]) {
 export function useTaskCounts() {
   return useQuery({ queryKey: ['task-counts'], queryFn: () => api.get<TaskCounts>('/tasks/counts'), refetchInterval: 5000 })
 }
+
+export const batchDone = (list: TaskList | undefined) => !!list && list.items.every(isFinished)
+
+export function useBatch(id: string, enabled = true) {
+  return useQuery({
+    queryKey: ['batch', id],
+    queryFn: () => api.get<TaskList>('/tasks', { batch_id: id }),
+    enabled,
+    refetchInterval: (query) => (batchDone(query.state.data) && query.state.data!.items.length ? false : 3000),
+  })
+}

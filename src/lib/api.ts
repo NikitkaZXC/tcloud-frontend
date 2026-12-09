@@ -45,7 +45,7 @@ export async function toError(response: Response): Promise<ApiError> {
   return new ApiError(response.status, error)
 }
 
-const QUOTA_CODES = new Set(['send_quota_exceeded', 'too_many_upload_sessions'])
+const QUOTA_CODES = new Set(['send_quota_exceeded', 'too_many_upload_sessions', 'too_many_torrents'])
 
 export function retryAfter(error: unknown): number | null {
   if (!(error instanceof ApiError) || error.status !== 429 || QUOTA_CODES.has(error.code)) return null
@@ -129,6 +129,7 @@ export const api = {
   put: <T = void>(url: string, json?: unknown) => request<T>('PUT', url, { json }),
   patch: <T = void>(url: string, json?: unknown) => request<T>('PATCH', url, { json }),
   del: <T = void>(url: string, query?: Query) => request<T>('DELETE', url, { query }),
+  send: <T = void>(url: string, body: BodyInit) => request<T>('POST', url, { body }),
 }
 
 function invalidField(body: ApiErrorBody): string | null {
@@ -137,7 +138,7 @@ function invalidField(body: ApiErrorBody): string | null {
   return field ? t('error.invalidField', { field, message: String(detail?.msg ?? body.message) }) : null
 }
 
-const COUNT_LIMITS = new Set(['send_quota_exceeded', 'too_many_upload_sessions', 'too_many_items', 'storage_limit'])
+const COUNT_LIMITS = new Set(['send_quota_exceeded', 'too_many_upload_sessions', 'too_many_items', 'storage_limit', 'too_many_torrents'])
 
 function errorParams(body: ApiErrorBody): Record<string, string> {
   const params: Record<string, string> = {}

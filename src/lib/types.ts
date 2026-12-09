@@ -21,6 +21,8 @@ export type TaskStep =
   | 'finishing'
   | 'queued_for_archive'
   | 'archiving'
+  | 'fetching_metadata'
+  | 'choosing_files'
 export type TelegramSessionName = 'api' | 'upload' | 'download'
 
 export interface ApiErrorBody {
@@ -181,11 +183,40 @@ export interface Task {
   warnings: string[]
   warning_details: TaskWarning[]
   file: TFile | null
-  source: 'device' | 'url' | 'archive' | null
+  source: 'device' | 'url' | 'archive' | 'torrent' | null
   retryable: boolean
   archive: { name: string; format: ArchiveFormat; files: number; size: number | null; expires_at: string | null } | null
+  torrent?: TaskTorrent | null
   created_at: string
   updated_at: string
+}
+
+export interface TaskTorrent {
+  name: string | null
+  info_hash: string
+  size: number | null
+  files: number | null
+  peers: number | null
+  seeders: number | null
+  download_speed: number | null
+  upload_speed: number | null
+}
+
+export interface TorrentFile {
+  index: number
+  path: string | null
+  size: number
+  skipped: string | null
+}
+
+export interface Torrent {
+  task: Task
+  files: TorrentFile[] | null
+}
+
+export interface TorrentStart extends Omit<UploadOptions, 'path'> {
+  path: string
+  files: number[]
 }
 
 export interface StorageActivity {
@@ -204,9 +235,20 @@ export interface TaskList {
   summary: TaskCounts & { bytes_done: number; bytes_total: number; finished: number; progress: number | null }
 }
 
+export interface BatchItem {
+  path: string
+  task: Task | null
+  error: ApiErrorBody | null
+}
+
 export interface BatchResponse {
   batch_id: string
-  items: { path: string; task: Task | null; error: ApiErrorBody | null }[]
+  items: BatchItem[]
+}
+
+export interface TorrentStartResponse {
+  task: Task
+  items: BatchItem[]
 }
 
 export interface Health {

@@ -46,6 +46,18 @@ export interface Settings {
     page_size?: PageSize
   }
   telegram: { chat_folder: boolean }
+  torrents: TorrentLimits
+}
+
+export interface TorrentLimits {
+  max_size_mb: number
+  max_files: number
+  max_per_user: number
+  max_active: number
+  stall_minutes: number
+  metadata_minutes: number
+  choose_minutes: number
+  file_max_kb: number
 }
 
 export type SettingsPatch = { [G in keyof Settings]?: Partial<Settings[G]> }
@@ -68,6 +80,7 @@ export const DEFAULT_SETTINGS: Settings = {
     fx_easter_eggs: true,
   },
   telegram: { chat_folder: true },
+  torrents: { max_size_mb: 0, max_files: 1000, max_per_user: 2, max_active: 3, stall_minutes: 30, metadata_minutes: 10, choose_minutes: 60, file_max_kb: 8192 },
 }
 
 export function mergeSettings(base: Settings, patch: SettingsPatch): Settings {
@@ -76,6 +89,7 @@ export function mergeSettings(base: Settings, patch: SettingsPatch): Settings {
     archives: { ...base.archives, ...patch.archives },
     interface: { ...base.interface, ...patch.interface },
     telegram: { ...base.telegram, ...patch.telegram },
+    torrents: { ...base.torrents, ...patch.torrents },
   }
 }
 
