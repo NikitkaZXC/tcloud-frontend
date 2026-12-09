@@ -514,7 +514,7 @@ export const en: Record<Key, Entry> = {
   'settings.webhookSecret': 'webhook signing key',
   'settings.webhookSecretHide': 'Hide',
   'settings.webhookSecretShow': 'Show signing key',
-  'settings.webhookSignature': 'Every webhook is signed with your key: header X-Tcloud-Signature = sha256=HMAC-SHA256(key from hex, raw request body), the task owner is in X-Tcloud-User. Check the signature before parsing the JSON.',
+  'settings.webhookSignature': 'Every webhook is signed with your key: header X-Tcloud-Signature = sha256=HMAC-SHA256(key from hex, X-Tcloud-Timestamp + "." + raw request body), the task owner is in X-Tcloud-User. Before parsing the JSON check the signature, reject a timestamp more than 5 minutes off and a signature you have already seen.',
   'settings.webhookSaved': 'Webhook saved',
   'settings.webhookTooLong': 'The link is longer than 2048 characters',
   'settings.webhookUnsafe': 'Use an http(s) link to a public address: local and internal addresses are not allowed',

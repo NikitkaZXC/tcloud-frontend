@@ -201,8 +201,9 @@ center holds the logo (`favicon.svg`, 22 %, `excavate`, error correction `H`), a
 Every change is saved at once (no "Save" button), except the webhook URL: it is saved with a button, and errors
 (`422 unsafe_url`, `validation_error` with `loc` `webhook_url`) show under the field (`settingsError`). Under the URL is
 "Show signing key" (`GET /api/account/webhook-secret` → `{user_id, secret}`, 64 hex; kept only in component state,
-"Hide" and leaving the page forget it) with copy and an explanation: `X-Tcloud-Signature: sha256=HMAC-SHA256(key, raw
-body)`, the owner in `X-Tcloud-User`. "Reset to defaults" sends a `DELETE` after confirmation.
+"Hide" and leaving the page forget it) with copy and an explanation: `X-Tcloud-Signature: sha256=HMAC-SHA256(key,
+X-Tcloud-Timestamp + "." + raw body)`, the owner in `X-Tcloud-User`, reject timestamps more than 5 min off and repeated
+signatures (backend `docs/background-tasks.md`, "Verifying the signature"). "Reset to defaults" sends a `DELETE` after confirmation.
 
 Groups:
 

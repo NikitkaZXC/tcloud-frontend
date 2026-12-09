@@ -514,7 +514,7 @@ export const ru = {
   'settings.webhookSecret': 'ключ подписи вебхуков',
   'settings.webhookSecretHide': 'Скрыть',
   'settings.webhookSecretShow': 'Показать ключ подписи',
-  'settings.webhookSignature': 'Каждый вебхук подписан вашим ключом: заголовок X-Tcloud-Signature = sha256=HMAC-SHA256(ключ из hex, сырое тело запроса), владелец задачи — в X-Tcloud-User. Сверяйте подпись до разбора JSON.',
+  'settings.webhookSignature': 'Каждый вебхук подписан вашим ключом: заголовок X-Tcloud-Signature = sha256=HMAC-SHA256(ключ из hex, X-Tcloud-Timestamp + "." + сырое тело запроса), владелец задачи — в X-Tcloud-User. До разбора JSON сверьте подпись, отклоните метку времени, отличающуюся больше чем на 5 минут, и уже виденную подпись.',
   'settings.webhookSaved': 'Вебхук сохранён',
   'settings.webhookTooLong': 'Ссылка длиннее 2048 символов',
   'settings.webhookUnsafe': 'Нужна ссылка http(s) на публичный адрес: локальные и внутренние адреса запрещены',
