@@ -18,7 +18,7 @@ map $http_x_forwarded_proto $forwarded_proto {
 }
 
 server {
-    listen 80;
+    listen 8080;
     server_name _;
     server_tokens off;
     access_log /var/log/nginx/access.log redacted;
@@ -31,43 +31,51 @@ server {
     gzip_min_length 1024;
     gzip_types text/css application/javascript application/json image/svg+xml;
 
-    location ~ ^/api/(files/[^/]+/(download|thumb)|tasks/[^/]+/archive|public/shares/[^/]+/files/[^/]+/(download|thumb))$ {
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $forwarded_proto;
+    proxy_http_version 1.1;
+    proxy_buffering off;
+    proxy_read_timeout 1h;
+    proxy_send_timeout 1h;
+
+    location ~ ^/api/public/shares/[^/]+/files/[^/]+/(download|thumb)$ {
+        error_log /var/log/nginx/error.log crit;
         gzip off;
         proxy_pass ${API_UPSTREAM};
-        proxy_set_header Host $http_host;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $forwarded_proto;
-        proxy_http_version 1.1;
-        proxy_buffering off;
-        proxy_read_timeout 1h;
-        proxy_send_timeout 1h;
     }
 
-    location ~ ^/api/(uploads|uploads/sessions/[^/]+|storages/[^/]+/photo|public/shares/[^/]+/uploads)$ {
+    location ~ ^/api/public/shares/[^/]+/uploads$ {
+        error_log /var/log/nginx/error.log crit;
         gzip_types application/json;
-        proxy_pass ${API_UPSTREAM};
-        proxy_set_header Host $http_host;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $forwarded_proto;
-        proxy_http_version 1.1;
         client_max_body_size 0;
         proxy_request_buffering off;
-        proxy_buffering off;
-        proxy_read_timeout 1h;
-        proxy_send_timeout 1h;
+        proxy_pass ${API_UPSTREAM};
+    }
+
+    location ~ ^/api/public/shares/ {
+        error_log /var/log/nginx/error.log crit;
+        gzip_types application/json;
+        client_max_body_size 1m;
+        proxy_pass ${API_UPSTREAM};
+    }
+
+    location ~ ^/api/(files/[^/]+/(download|thumb)|tasks/[^/]+/archive)$ {
+        gzip off;
+        proxy_pass ${API_UPSTREAM};
+    }
+
+    location ~ ^/api/(uploads|uploads/sessions/[^/]+|storages/[^/]+/photo)$ {
+        gzip_types application/json;
+        client_max_body_size 0;
+        proxy_request_buffering off;
+        proxy_pass ${API_UPSTREAM};
     }
 
     location /api/ {
         gzip_types application/json;
-        proxy_pass ${API_UPSTREAM};
-        proxy_set_header Host $http_host;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $forwarded_proto;
-        proxy_http_version 1.1;
         client_max_body_size 1m;
-        proxy_buffering off;
-        proxy_read_timeout 1h;
-        proxy_send_timeout 1h;
+        proxy_pass ${API_UPSTREAM};
     }
 
     location /assets/ {
@@ -83,6 +91,7 @@ server {
     }
 
     location /s/ {
+        error_log /var/log/nginx/error.log crit;
         include security-headers.conf;
         add_header Cache-Control no-cache;
         add_header X-Robots-Tag "noindex, nofollow" always;

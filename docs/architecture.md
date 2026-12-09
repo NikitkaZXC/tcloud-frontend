@@ -138,9 +138,13 @@ flowchart LR
 - Share tokens in logs: the access log uses `log_format redacted` (the stock `main` fields) with `$loggable_request` and
   `$loggable_referer` (two `map`s at the top of the template) that replace the path segment after `/s/` and
   `/api/public/shares/` with `***` (`GET /s/***?path=a`, `/api/public/shares/***/files/...`), like the backend's own
-  logs; other paths are logged unchanged. Limit: the error log cannot be redacted, and an upstream failure on a share
-  call (`error` level: backend down, timeout) prints the full `request:`, `upstream:` and `referrer:`, so treat the
-  container's stderr as secret and revoke a link that leaked there.
+  logs; other paths are logged unchanged. The error log cannot be redacted, so the share locations (`/s/` and the three
+  `^/api/public/shares/` regexes, listed before the private API regexes) set `error_log … crit`: upstream failures and
+  timeouts on share calls (`error` level, they print `request:`, `upstream:` and `referrer:`) are not logged at all,
+  every other path keeps the default `notice`. Proxy settings (`Host`, `X-Forwarded-*`, HTTP/1.1, no buffering, 1 h
+  timeouts) sit at the `server` level and are inherited by every `/api` location, which only set `proxy_pass` and their
+  own body limit / gzip. A request line that fails before a location is chosen (bad request, header timeout) can still
+  reach the error log, so keep treating stderr as sensitive.
 - Security headers live in `docker/security-headers.conf`, included in `server` and in every `location` that has its
   own `add_header` (`/assets/`, `/fonts/`, `/s/`, `/`): an `add_header` in a `location` cancels the ones inherited from
   `server`. Every `add_header` uses `always` (also on 4xx/5xx). The backend sends the same headers, so the same file
@@ -164,8 +168,8 @@ flowchart LR
   `gzip_types` is narrowed to `application/json`; `/files/{id}/download`, `/files/{id}/thumb` and
   `/tasks/{id}/archive` go through a separate regex `location` with `gzip off` (same proxy settings), even if the file
   itself is JSON (nginx never compresses `206` responses): they are sent as is, with `Content-Length` and `Range`.
-- The image has two stages (`Dockerfile`): `node` builds `dist/`, `nginx` serves it; the `docker/nginx.conf.template`
-  template fills in `API_UPSTREAM` at startup. `/assets/` are cached for a year (hashed names), `/fonts/` too
+- The image has two stages (`Dockerfile`): `node` builds `dist/`, `nginxinc/nginx-unprivileged` (non-root, port 8080)
+  serves it; the `docker/nginx.conf.template` template fills in `API_UPSTREAM` at startup. `/assets/` are cached for a year (hashed names), `/fonts/` too
   (`immutable`, a `?v=` version in the font URL), everything else is `no-cache` with a fallback to `index.html` (SPA
   routes).
 - In production, put HTTPS in front of nginx: the auth cookies are `Secure`.
