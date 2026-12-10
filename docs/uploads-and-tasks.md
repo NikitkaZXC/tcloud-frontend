@@ -281,7 +281,7 @@ text (`reason` / `message`). The code table is in `tcloud-backend/docs/flows/upl
 
 ### Torrents
 
-Backend flow: `tcloud-backend/docs/flows/torrents.md`. Entry point: the "Torrent" button in the folder toolbar opens
+Backend flow: `tcloud-backend/docs/flows/torrents.md`. Entry point: "Torrent…" in the "Upload" menu of the folder toolbar opens
 `TorrentDialog` (`components/torrent-dialog.tsx`) for the current folder (any user who may upload there; a missing
 right surfaces as `403` on start).
 

@@ -190,7 +190,12 @@ center holds the logo (`favicon.svg`, 22 %, `excavate`, error correction `H`), a
   its name.
 - **Keys**: `/` search, `Ctrl/Cmd+A` select all, `Esc` clear the selection, `Del`/`Backspace` delete the selection
   (with confirmation). Copy the path and the download link with a button in the row and in the file card.
-- **Folder uploads**: "Upload folder" (`webkitdirectory`) and drag and drop (`src/lib/dir-upload.ts`) keep the
+- **Upload menu**: the folder toolbar has one "Upload" button (`UploadMenu` in `components/folder-view.tsx`, a shadcn
+  `DropdownMenu`, keyboard: Enter/Space/arrows) with "Files…" (file picker → `UploadDialog`), "Folder…"
+  (`webkitdirectory`), "From link…" (`UrlUploadDialog`) and "Torrent…" (`TorrentDialog`); there are no separate
+  toolbar buttons for them. Drag and drop onto the folder still takes files and folders together; Ctrl+K keeps its
+  upload actions. The empty-folder panel keeps its "Upload files"/"Upload folder" buttons.
+- **Folder uploads**: "Folder…" in the upload menu (`webkitdirectory`) and drag and drop (`src/lib/dir-upload.ts`) keep the
   relative path in `path` (`tcloud/<storage>/<folder>/a/b/file.jpg`); the backend creates missing folders, and empty
   folders are not uploaded. Ctrl+V in a folder uploads files from the clipboard. Nothing about uploads is rendered
   above the listing: they live in the sidebar uploads panel. Details in [uploads-and-tasks.md](uploads-and-tasks.md).
