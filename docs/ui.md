@@ -218,6 +218,9 @@ Groups:
   `422 invalid_guard_config`. Below: key account-safety advice in RU/EN (real SIM, two-step verification, Premium,
   stable sessions and IP, no other clients, no bulk deletes, @SpamBot) and a link to the backend
   `docs/account-safety.md`.
+- **Torrents** (root only, `torrents.*`, each a number with "Save"): largest torrent (MiB, 0 = disk only), files per
+  torrent (1–10000), unfinished torrents per user and on the server (0 = unlimited), stall, metadata and choice timeouts
+  in minutes, largest `.torrent` file (KiB, ≤ 16384). Meaning in `tcloud-backend/docs/flows/torrents.md`.
 - **Archives**: format, priority. **Telegram**: `telegram.chat_folder` puts storage channels into a "TCloud" chat folder
   (turning it off deletes the folder, the channels stay). **Extras** (`fx_*`), **Webhooks**.
 - **Interface**: theme, language, start page, folder view, files per page, task filter, animations, delete
@@ -225,7 +228,7 @@ Groups:
 
 How they apply:
 
-- Upload dialogs (files, drag and drop, Ctrl+V, folders, URLs) take values from `uploads` (`uploadOptions`) and change
+- Upload dialogs (files, drag and drop, Ctrl+V, folders, URLs, torrents) take values from `uploads` (`uploadOptions`) and change
   only for that upload; archive menus put `archives.format` first and send `archives.priority`.
 - Only admin and root can choose `high` priority (`isAdmin`): for others the "high, admins only" item is disabled in
   settings, the upload dialog and on Tasks. A `high` saved earlier by a `user` is silently lowered to `normal` by the

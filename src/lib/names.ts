@@ -25,7 +25,8 @@ export function humanPath(path: string, storages: Pick<Storage, 'id' | 'name'>[]
   return [storageName(storages.find((s) => s.id === id)), ...rest].join(SEP)
 }
 
-export function taskTitle(task: Pick<Task, 'path' | 'archive'>, storages: Pick<Storage, 'id' | 'name'>[] = []): { name: string; where: string } {
+export function taskTitle(task: Pick<Task, 'path' | 'archive'> & Partial<Pick<Task, 'torrent' | 'batch_id'>>, storages: Pick<Storage, 'id' | 'name'>[] = []): { name: string; where: string } {
+  if (task.torrent && !task.batch_id) return { name: task.torrent.name ?? task.torrent.info_hash, where: task.path.startsWith('tcloud/') ? humanPath(task.path, storages) : '' }
   if (task.archive) {
     const id = parts(task.path)[1] ?? ''
     const name = id ? task.archive.name.replaceAll(id, storageName(storages.find((s) => s.id === id))) : task.archive.name

@@ -9,25 +9,19 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { isAdmin, useMe } from '@/hooks/use-me'
+import { useOptions } from '@/hooks/use-options'
 import { useAccount } from '@/hooks/use-storages'
 import { api, errorText, showError } from '@/lib/api'
 import type { Picked } from '@/lib/dir-upload'
 import { filesCount, formatBytes, joinPath, parseUrlLines } from '@/lib/format'
 import { trackTask } from '@/lib/tasks'
 import type { BatchResponse, OnConflict, Priority, SendAs, Task, UploadOptions } from '@/lib/types'
-import { uploadOptions, useSettings } from '@/lib/settings'
 import { answerConflict, type Batch, type Conflict, type Resolution, sendTracked, startSending, uploadFile, useConflicts, withSendAs } from '@/lib/upload'
 import { fileName } from '@/lib/names'
 import { hintTask } from '@/lib/steps'
 import { t } from '@/lib/i18n'
 
 type Options = Omit<UploadOptions, 'path'>
-
-function useOptions(): [Options, (options: Options | null) => void] {
-  const defaults = uploadOptions(useSettings().uploads, isAdmin(useMe().data))
-  const [edited, setEdited] = useState<Options | null>(null)
-  return [edited ?? defaults, setEdited]
-}
 
 function Field({ label, hint, children }: { label: string; hint: string; children: (ids: { label: string; hint: string }) => ReactNode }) {
   const id = useId()
@@ -58,7 +52,7 @@ function Check({ label, hint, checked, disabled, onChange }: { label: string; hi
 const SEND_AS_HINTS = { file: 'upload.sendAsFileHint', media: 'upload.sendAsMediaHint' } as const
 const CONFLICT_HINTS = { error: 'upload.conflictErrorHint', replace: 'upload.conflictReplaceHint', keep_both: 'upload.conflictKeepBothHint', skip: 'upload.conflictSkipHint' } as const
 
-function OptionsFields({ options, setOptions }: { options: Options; setOptions: (o: Options) => void }) {
+export function OptionsFields({ options, setOptions }: { options: Options; setOptions: (o: Options) => void }) {
   const admin = isAdmin(useMe().data)
   const antivirus = useAccount().data?.antivirus_enabled !== false
   return (

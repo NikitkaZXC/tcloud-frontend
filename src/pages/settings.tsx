@@ -15,8 +15,8 @@ import type { WebhookSecret as WebhookSecretBody } from '@/lib/types'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { PAGE_SIZES, pageSize } from '@/lib/files'
 import { save as saveLocal } from '@/lib/prefs'
-import { pageSizeOf, resetSettings, type Settings, settingsError, type SettingsPatch, updateSettings, useSettings } from '@/lib/settings'
-import { t } from '@/lib/i18n'
+import { pageSizeOf, resetSettings, type Settings, settingsError, type SettingsPatch, type TorrentLimits, updateSettings, useSettings } from '@/lib/settings'
+import { type Key, t } from '@/lib/i18n'
 import { type Theme, THEME_SWATCHES, THEMES } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 
@@ -122,17 +122,17 @@ const priorities = (admin: boolean): [Settings['uploads']['priority'], string, b
 
 const MIB = 1024 * 1024
 
-function MaxFileSize({ value }: { value: number }) {
+function NumberSetting({ label, hint, value, min = 0, max, onSave }: { label: string; hint: string; value: number; min?: number; max?: number; onSave: (next: number) => Promise<unknown> }) {
   const [draft, setDraft] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const text = draft ?? (value ? String(Math.round(value / MIB)) : '')
-  const next = Math.max(0, Math.round(Number(text) || 0)) * MIB
+  const text = draft ?? (value ? String(value) : '')
+  const next = Math.min(Math.max(min, Math.round(Number(text) || 0)), max ?? Infinity)
 
   async function submit(event: FormEvent) {
     event.preventDefault()
     setBusy(true)
     try {
-      await updateSettings({ uploads: { max_file_size: next } })
+      await onSave(next)
       setDraft(null)
     } catch (e) {
       toast.error(settingsError(e))
@@ -142,12 +142,13 @@ function MaxFileSize({ value }: { value: number }) {
   }
 
   return (
-    <Row label={t('settings.maxFileSize')} hint={t('settings.maxFileSizeHint')}>
+    <Row label={label} hint={hint}>
       {(ids) => (
         <form onSubmit={submit} className="flex gap-2">
           <Input
             type="number"
-            min={0}
+            min={min}
+            max={max}
             step={1}
             inputMode="numeric"
             placeholder="0"
@@ -165,6 +166,17 @@ function MaxFileSize({ value }: { value: number }) {
     </Row>
   )
 }
+
+const TORRENT_FIELDS: [keyof TorrentLimits, Key, Key, number, number?][] = [
+  ['max_size_mb', 'settings.torrentMaxSize', 'settings.torrentMaxSizeHint', 0],
+  ['max_files', 'settings.torrentMaxFiles', 'settings.torrentMaxFilesHint', 1, 10000],
+  ['max_per_user', 'settings.torrentPerUser', 'settings.torrentPerUserHint', 0],
+  ['max_active', 'settings.torrentActive', 'settings.torrentActiveHint', 0],
+  ['stall_minutes', 'settings.torrentStall', 'settings.torrentStallHint', 1],
+  ['metadata_minutes', 'settings.torrentMetadata', 'settings.torrentMetadataHint', 1],
+  ['choose_minutes', 'settings.torrentChoose', 'settings.torrentChooseHint', 1],
+  ['file_max_kb', 'settings.torrentFileMax', 'settings.torrentFileMaxHint', 1, 16384],
+]
 
 function Webhook({ value }: { value: string | null }) {
   const [draft, setDraft] = useState<string | null>(null)
@@ -338,9 +350,26 @@ export function SettingsPage() {
               onChange={(antivirus) => updateSettings({ uploads: { antivirus } }).then(() => queryClient.invalidateQueries({ queryKey: ['account'] }), (error) => toast.error(settingsError(error)))}
             />
           )}
-          {me?.role === 'root' && <MaxFileSize value={uploads.max_file_size} />}
+          {me?.role === 'root' && (
+            <NumberSetting
+              label={t('settings.maxFileSize')}
+              hint={t('settings.maxFileSizeHint')}
+              value={Math.round(uploads.max_file_size / MIB)}
+              onSave={(next) => updateSettings({ uploads: { max_file_size: next * MIB } })}
+            />
+          )}
         </div>
       </Section>
+
+      {me?.role === 'root' && (
+        <Section label={t('settings.torrents')}>
+          <div className="grid">
+            {TORRENT_FIELDS.map(([key, label, hint, min, max]) => (
+              <NumberSetting key={key} label={t(label)} hint={t(hint)} value={settings.torrents[key]} min={min} max={max} onSave={(next) => updateSettings({ torrents: { [key]: next } })} />
+            ))}
+          </div>
+        </Section>
+      )}
 
       <Section label={t('settings.archives')}>
         <div className="grid">

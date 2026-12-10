@@ -7,7 +7,7 @@
 [English](README.md) | **Русский**
 
 Веб-интерфейс для [tcloud-backend](https://github.com/NikitkaZXC/tcloud-backend) — файлового хранилища поверх каналов Telegram. Хранилища, папки
-и файлы; загрузки с устройства (большие — частями, с продолжением), папками и по ссылкам, с шифрованием; поиск;
+и файлы; загрузки с устройства (большие — частями, с продолжением), папками, по ссылкам и торрентами, с шифрованием; поиск;
 архивы; отслеживание задач; пользователи, доступы, API-ключи; вход в Telegram (root); дашборд с состоянием системы.
 Интерфейс на русском и английском, пиксельный стиль, шесть тем.
 
@@ -41,6 +41,7 @@ flowchart LR
 | `GET /files/search`, `/files/search/mimes`, `DELETE /files/{id}` | поиск, форматы, удаление файла |
 | `GET /files/{id}/download`, `/files/{id}/thumb` | скачивание, миниатюра |
 | `POST /uploads`, `/uploads/sessions` (+ `PUT/GET/DELETE /{id}`), `/uploads/batch` | загрузка файла, частями, по ссылкам |
+| `POST /uploads/torrents` (+ `/file`), `GET/DELETE /uploads/torrents/{id}`, `POST …/{id}/start`, `GET /tasks?batch_id=` | торренты: добавление, выбор файлов, прогресс |
 | `POST /folders/archive`, `/folders/archive/selection`, `GET /tasks/{id}/archive` | архив папки или выбранного |
 | `GET /tasks?ids=`, `/tasks/counts`, `POST /tasks/{id}/cancel\|retry\|priority` | задачи браузера |
 | `GET/POST /users`, `POST /users/{id}/approve`, `/users/{id}/grants`, `/users/{id}/api-keys` | пользователи, одобрение заявок, доступы, ключи |

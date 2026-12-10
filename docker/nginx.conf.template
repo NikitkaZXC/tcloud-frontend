@@ -65,7 +65,7 @@ server {
         proxy_pass ${API_UPSTREAM};
     }
 
-    location ~ ^/api/(uploads|uploads/sessions/[^/]+|storages/[^/]+/photo)$ {
+    location ~ ^/api/(uploads|uploads/sessions/[^/]+|uploads/torrents/file|storages/[^/]+/photo)$ {
         gzip_types application/json;
         client_max_body_size 0;
         proxy_request_buffering off;

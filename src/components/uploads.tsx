@@ -8,17 +8,19 @@ import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Progress } from '@/components/ui/progress'
-import { useTasks } from '@/hooks/use-tasks'
+import { isFinished, useBatch, useTasks } from '@/hooks/use-tasks'
 import { useStorages } from '@/hooks/use-storages'
 import { OPEN_UPLOADS, openUploads } from '@/lib/commands'
 import { formatBytes, formatDuration, parentPath } from '@/lib/format'
-import { fileName, humanPath } from '@/lib/names'
+import { fileName, humanPath, taskTitle } from '@/lib/names'
 import { ApiError, api, errorText, showError } from '@/lib/api'
 import { forgetTask, stageLabel, statusLabel, useTrackedTasks } from '@/lib/tasks'
 import type { Task } from '@/lib/types'
 import { cancelSending, discardSession, resumeUpload, sameFile, sendTracked, startSending, type StoredSession, usePausedSessions, useSending } from '@/lib/upload'
 import { canCancel, isMeasured, phaseLabel, stepFraction, stepLabel, stepText, taskPhases, taskTrail, trail } from '@/lib/steps'
 import { t } from '@/lib/i18n'
+import { Countdown, TorrentDialog } from '@/components/torrent-dialog'
+import { isChoosing, isTorrent, targetOf, torrentMeta } from '@/lib/torrents'
 
 type Trail = ReturnType<typeof trail>
 
@@ -52,7 +54,7 @@ function Row({
   where: string
   label: string
   fraction?: number | null
-  meta?: string
+  meta?: ReactNode
   steps: Trail
   error?: string
   muted?: boolean
@@ -135,7 +137,7 @@ function useUploads() {
   const paused = usePausedSessions()
   const tasks = useTasks(useTrackedTasks())
     .map((result) => result.data)
-    .filter((task): task is Task => !!task && !task.archive && ACTIVE.includes(task.status))
+    .filter((task): task is Task => !!task && !task.archive && (ACTIVE.includes(task.status) || isTorrent(task)))
   return { sending, paused, tasks }
 }
 
@@ -191,6 +193,7 @@ function UploadsList() {
   const queryClient = useQueryClient()
   const storages = useStorages().data ?? []
   const [inFlight, setInFlight] = useState<string[]>([])
+  const [choosing, setChoosing] = useState<string | null>(null)
   const { sending, paused, tasks } = useUploads()
   const where = (path: string) => humanPath(parentPath(path), storages)
 
@@ -201,6 +204,7 @@ function UploadsList() {
     try {
       queryClient.setQueryData(['task', id], await api.post<Task>(`/tasks/${id}/cancel`))
       queryClient.invalidateQueries({ queryKey: ['task', id] })
+      queryClient.invalidateQueries({ queryKey: ['batch'] })
     } catch (e) {
       if (!(e instanceof ApiError && e.code === 'task_finished')) showError(e)
     } finally {
@@ -270,28 +274,101 @@ function UploadsList() {
           onCancel={() => discardSession(entry.session_id)}
         />
       ))}
-      {tasks.map((task) => {
-        const finished = task.status === 'failed' || task.status === 'cancelled'
-        const onServer = !finished && !task.cancel_requested && t('uploads.onServer')
-        return (
-          <Row
-            key={task.id}
-            name={fileName(task.path)}
-          where={where(task.path)}
-            label={taskLabel(task)}
-            fraction={finished ? undefined : stepFraction(task)}
-            meta={[onServer, isMeasured(task) && speedText(task.speed, task.eta)].filter(Boolean).join(' · ') || undefined}
-            steps={taskTrail(task)}
-            error={task.status === 'failed' ? (task.error ? errorText(task.error) : statusLabel('failed')) : undefined}
-            muted={task.status === 'cancelled'}
-            onCancel={finished ? undefined : () => cancelTask(task.id)}
-            cancelDisabled={!canCancel(task, inFlight.includes(task.id))}
-            onForget={finished ? () => forgetTask(task.id) : undefined}
-          />
-        )
-      })}
+      {tasks.map((task) =>
+        isTorrent(task) ? (
+          <TorrentRow key={task.id} task={task} where={where} inFlight={inFlight} onCancel={cancelTask} onChoose={setChoosing} />
+        ) : (
+          <TaskRow key={task.id} task={task} where={where(task.path)} cancelDisabled={!canCancel(task, inFlight.includes(task.id))} onCancel={() => cancelTask(task.id)} />
+        ),
+      )}
     </ul>
     </div>
+    <TorrentDialog folder={choosing && targetOf(choosing)} id={choosing} open={!!choosing} onOpenChange={(next) => !next && setChoosing(null)} />
     </div>
+  )
+}
+
+function TaskRow({ task, where, cancelDisabled, onCancel }: { task: Task; where: string; cancelDisabled: boolean; onCancel: () => void }) {
+  const finished = task.status === 'failed' || task.status === 'cancelled'
+  const onServer = !finished && !task.cancel_requested && t('uploads.onServer')
+  return (
+    <Row
+      name={fileName(task.path)}
+      where={where}
+      label={taskLabel(task)}
+      fraction={finished ? undefined : stepFraction(task)}
+      meta={[onServer, isMeasured(task) && speedText(task.speed, task.eta)].filter(Boolean).join(' · ') || undefined}
+      steps={taskTrail(task)}
+      error={task.status === 'failed' ? (task.error ? errorText(task.error) : statusLabel('failed')) : undefined}
+      muted={task.status === 'cancelled'}
+      onCancel={finished ? undefined : onCancel}
+      cancelDisabled={cancelDisabled}
+      onForget={finished ? () => forgetTask(task.id) : undefined}
+    />
+  )
+}
+
+const MAX_CHILDREN = 50
+
+function TorrentRow({
+  task,
+  where,
+  inFlight,
+  onCancel,
+  onChoose,
+}: {
+  task: Task
+  where: (path: string) => string
+  inFlight: string[]
+  onCancel: (id: string) => void
+  onChoose: (id: string) => void
+}) {
+  const queryClient = useQueryClient()
+  const storages = useStorages().data ?? []
+  const started = task.path.startsWith('tcloud/')
+  const batch = useBatch(task.id, started).data
+  const title = taskTitle(task, storages)
+  const target = targetOf(task.id)
+  const finished = isFinished(task)
+  const children = (batch?.items ?? []).filter((child) => child.status !== 'done')
+  const files = batch && batch.summary.total ? t('torrent.files', { done: batch.summary.finished, total: batch.summary.total }) : undefined
+  const choosing = isChoosing(task)
+  const meta = choosing ? (
+    <Countdown task={task} at={queryClient.getQueryState(['task', task.id])?.dataUpdatedAt ?? 0} />
+  ) : (
+    [task.status === 'running' && task.bytes_total ? `${formatBytes(task.bytes_done)} / ${formatBytes(task.bytes_total)}` : '', torrentMeta(task), files].filter(Boolean).join(' · ') || undefined
+  )
+  return (
+    <li className="grid gap-2">
+      <ul className="grid">
+        <Row
+          name={title.name}
+          where={title.where || (target ? humanPath(target, storages) : '')}
+          label={task.status === 'done' ? (files ?? statusLabel('done')) : taskLabel(task)}
+          fraction={task.status === 'done' ? (batch?.summary.progress != null ? batch.summary.progress / 100 : null) : finished ? undefined : stepFraction(task)}
+          meta={meta}
+          steps={taskTrail(task)}
+          error={task.status === 'failed' ? (task.error ? errorText(task.error) : statusLabel('failed')) : undefined}
+          muted={task.status === 'cancelled'}
+          actions={
+            choosing && (
+              <Button size="sm" variant="outline" onClick={() => onChoose(task.id)}>
+                {t('torrent.choose')}
+              </Button>
+            )
+          }
+          onCancel={finished ? undefined : () => onCancel(task.id)}
+          cancelDisabled={!canCancel(task, inFlight.includes(task.id))}
+          onForget={finished ? () => forgetTask(task.id) : undefined}
+        />
+      </ul>
+      {children.length > 0 && (
+        <ul className="grid gap-4 border-l border-border pl-3">
+          {children.slice(0, MAX_CHILDREN).map((child) => (
+            <TaskRow key={child.id} task={child} where={where(child.path)} cancelDisabled={!canCancel(child, inFlight.includes(child.id))} onCancel={() => onCancel(child.id)} />
+          ))}
+        </ul>
+      )}
+    </li>
   )
 }

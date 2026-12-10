@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
 import { ApiError, errorBody, notifyRateLimit, refreshSession, retryAfter, showError, withQuery } from './api'
 import { clearHints, hintTask } from './steps'
+import { clearTargets } from './torrents'
 import { claimTasks, clearTasks, localOwner, ownedBy, trackTask } from './tasks'
 import type { SendAs, Task, UploadOptions, UploadSession } from './types'
 
@@ -202,6 +203,7 @@ export function forgetLocalUser() {
   setSending([])
   clearTasks()
   clearHints()
+  clearTargets()
 }
 
 export function claimLocalState(user: string) {
