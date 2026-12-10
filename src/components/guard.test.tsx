@@ -24,7 +24,14 @@ const config = {
   breaker_cooldown_seconds: 21600,
   daily_upload_gb: 50,
 }
+const load = (send: number, api: number) => ({
+  actions: { send: { used: send, limit: 10, remaining: Math.max(10 - send, 0) }, delete: { used: 0, limit: 15, remaining: 15 } },
+  origins: { api: { total: api, actions: { send: api } }, webdav: { total: 1, actions: { delete: 1 } } },
+  flood_waits: { total: send > 9 ? 2 : 0, actions: {} },
+})
+const stats = { windows: { '1': load(3, 3), '30': load(10, 9), '60': load(4, 4) }, series: { send: Array.from({ length: 60 }, (_, i) => i % 3) } }
 const tripped = () => ({
+  stats,
   actions: { send: { ...idle, effective: 10, paused_until: soon() }, delete: idle },
   breaker: { open: true, reason: 'flood wait of 420 s on send', since: new Date().toISOString(), until: soon() },
   floods: [{ at: new Date().toISOString(), seconds: 420, action: 'send', background: false, paused: ['send'] }],
@@ -44,6 +51,23 @@ function stub(role: string, status = tripped()) {
 }
 
 describe('telegram guard', () => {
+  it('shows the load per class and origin for the chosen window', async () => {
+    stub('admin')
+    renderApp(<GuardSection root={false} />)
+    expect(await screen.findByText('3 из 10')).toBeTruthy()
+    expect(screen.getByText('осталось 7')).toBeTruthy()
+    expect(screen.getByText('Откуда запросы')).toBeTruthy()
+    expect(screen.getByText('сетевые диски')).toBeTruthy()
+    expect(screen.getByRole('img', { name: 'за 60 мин: 60' })).toBeTruthy()
+    expect(screen.getByText('FloodWait за окно: 0')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '30 мин' }))
+    const used = screen.getByText('10 из 10')
+    expect(used.className).toContain('text-destructive')
+    expect(screen.getByText('осталось 0')).toBeTruthy()
+    expect(screen.getByText('FloodWait за окно: 2')).toBeTruthy()
+    expect(screen.getByRole('button', { name: '30 мин' }).getAttribute('aria-pressed')).toBe('true')
+  })
+
   it('shows the red banner for admins while the breaker is open', async () => {
     stub('admin')
     renderApp(<GuardBanner />)

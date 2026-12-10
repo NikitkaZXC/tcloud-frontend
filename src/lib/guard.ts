@@ -1,4 +1,4 @@
-import type { GuardClass, GuardConfig, GuardStatus } from './types'
+import type { GuardClass, GuardConfig, GuardOrigin, GuardStatus } from './types'
 
 export const GUARD_POLL_MS = 5000
 
@@ -29,6 +29,49 @@ export function guardRings(status: GuardStatus, now: number): GuardRing[] {
     const unpaced = id === 'read' && limit === 0
     return [{ id, value: unpaced ? 1 : limit ? current / limit : 0, current, limit, unpaced, paused: secondsLeft(action.paused_until, now), slow: secondsLeft(action.slow_until, now) }]
   })
+}
+
+export const GUARD_WINDOWS = ['1', '30', '60'] as const
+
+export type GuardWindow = (typeof GUARD_WINDOWS)[number]
+
+export const GUARD_ORIGINS: GuardOrigin[] = ['api', 'share', 'webdav', 'torrent', 'upload', 'archive', 'previews', 'trash', 'other']
+
+export type LoadTone = 'ok' | 'busy' | 'fail'
+
+export function loadTone(ratio: number): LoadTone {
+  return ratio < 0.6 ? 'ok' : ratio < 0.9 ? 'busy' : 'fail'
+}
+
+export interface LoadRow {
+  id: GuardClass
+  used: number
+  limit: number | null
+  remaining: number | null
+  ratio: number
+  tone: LoadTone
+  series: number[]
+}
+
+export function loadRows(status: GuardStatus, window: GuardWindow): LoadRow[] {
+  const load = status.stats.windows[window]
+  return GUARD_CLASSES.flatMap((id) => {
+    const action = status.actions[id]
+    const usage = load.actions[id]
+    if (!action || !usage) return []
+    const budget = id === 'create' ? action.used : id === 'download' ? action.active : null
+    const used = budget ?? usage.used
+    const limit = budget == null ? usage.limit : action.limit
+    const remaining = budget == null ? usage.remaining : Math.max((limit ?? 0) - used, 0)
+    const ratio = limit ? used / limit : 0
+    return [{ id, used, limit, remaining, ratio, tone: loadTone(ratio), series: status.stats.series[id] ?? [] }]
+  })
+}
+
+export function sparkPoints(series: number[], width: number, height: number): string {
+  const top = Math.max(1, ...series)
+  const step = series.length > 1 ? width / (series.length - 1) : 0
+  return series.map((value, index) => `${+(index * step).toFixed(2)},${+(height - (value / top) * height).toFixed(2)}`).join(' ')
 }
 
 export function guardAlert(status: GuardStatus | undefined, now: number): { breaker: boolean; paused: GuardClass[]; wait: number } | null {

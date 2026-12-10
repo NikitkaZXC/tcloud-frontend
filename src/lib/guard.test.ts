@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { configPatch, guardAlert, guardRings, secondsLeft } from './guard'
-import type { GuardAction, GuardConfig, GuardStatus } from './types'
+import { configPatch, guardAlert, guardRings, loadRows, loadTone, secondsLeft, sparkPoints } from './guard'
+import type { GuardAction, GuardConfig, GuardLoad, GuardStatus } from './types'
 
 const NOW = Date.parse('2026-12-10T12:00:00Z')
 const at = (seconds: number) => new Date(NOW + seconds * 1000).toISOString()
@@ -20,7 +20,18 @@ const config: GuardConfig = {
   breaker_cooldown_seconds: 21600,
   daily_upload_gb: 50,
 }
+const load = (send: number): GuardLoad => ({
+  actions: {
+    send: { used: send, limit: 10, remaining: Math.max(10 - send, 0) },
+    read: { used: 40, limit: null, remaining: null },
+    create: { used: 1, limit: null, remaining: null },
+    download: { used: 5, limit: null, remaining: null },
+  },
+  origins: {},
+  flood_waits: { total: 0, actions: {} },
+})
 const status = (patch: Partial<GuardStatus> = {}): GuardStatus => ({
+  stats: { windows: { '1': load(7), '30': load(12), '60': load(3) }, series: { send: [0, 2, 4] } },
   actions: {
     send: action({ effective: 10, paused_until: at(90), slow_until: at(700) }),
     read: action({ limit: 0, effective: 0 }),
@@ -47,6 +58,25 @@ describe('guard', () => {
     expect(rings[1]).toMatchObject({ unpaced: true, value: 1 })
     expect(rings[2]).toMatchObject({ value: 0.2, current: 2 })
     expect(rings[3]).toMatchObject({ value: 3 / 8, current: 3, slow: 0 })
+  })
+
+  it('colors load green, amber, red', () => {
+    expect([0, 0.59, 0.6, 0.89, 0.9, 2].map(loadTone)).toEqual(['ok', 'ok', 'busy', 'busy', 'fail', 'fail'])
+  })
+
+  it('builds load rows for the chosen window with budgets for create and download', () => {
+    const rows = loadRows(status(), '1')
+    expect(rows.map((row) => row.id)).toEqual(['send', 'read', 'create', 'download'])
+    expect(rows[0]).toMatchObject({ used: 7, limit: 10, remaining: 3, ratio: 0.7, tone: 'busy', series: [0, 2, 4] })
+    expect(rows[1]).toMatchObject({ used: 40, limit: null, remaining: null, ratio: 0, tone: 'ok', series: [] })
+    expect(rows[2]).toMatchObject({ used: 2, limit: 10, remaining: 8 })
+    expect(rows[3]).toMatchObject({ used: 3, limit: 8, remaining: 5 })
+    expect(loadRows(status(), '30')[0]).toMatchObject({ used: 12, remaining: 0, tone: 'fail' })
+  })
+
+  it('scales the sparkline to its tallest minute', () => {
+    expect(sparkPoints([0, 2, 4], 100, 20)).toBe('0,20 50,10 100,0')
+    expect(sparkPoints([0, 0], 10, 4)).toBe('0,4 10,4')
   })
 
   it('alerts while the breaker is open or a class is paused', () => {

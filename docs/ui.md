@@ -290,6 +290,14 @@ already returns.
   `paused_until` is ahead, amber with "slow …" during `slow_until`. Breaker row: red LED + "tripped: reason" + since/until
   or "normal"; root gets "Resume" (`Confirm`, `POST /api/telegram/guard/resume`; Telegram's own pauses stay). Last 10
   FloodWaits: time, wait, class, background/request.
+  Load section («Нагрузка», `GuardLoadView`, from `stats` of the same response, no extra request): a 1 / 30 / 60 min
+  switch (`aria-pressed` buttons, default 1 min); per class a row (`loadRows`) with a bar and "used of limit" colored by
+  load (`loadTone`: green < 60 %, amber < 90 %, red ≥ 90 %), "N left" and a 60-minute sparkline (`sparkPoints`, inline
+  SVG). Paced classes use the window's `used`/`limit`/`remaining` (limit = effective rate × minutes); `read` without a
+  limit shows the count only; channels show the 24 h budget (`actions.create.used/limit`) and downloads the active slots
+  (`actions.download.active/limit`). Below: «Откуда запросы» — calls per origin in the window (API, public links,
+  network drives, torrents, uploads, archives, previews, trash purge, other) with a per-class split, and the FloodWait
+  count of the window.
 - **Users** (`users`): admin/root only, `GET /api/users`.
 
 Above the blocks, admin/root see a red banner (`GuardBanner`, `role="alert"`, `guardAlert`) while the breaker is open
