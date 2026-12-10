@@ -46,6 +46,7 @@ export interface Settings {
     page_size?: PageSize
   }
   telegram: { chat_folder: boolean }
+  trash: { enabled: boolean; retention_days: RetentionDays }
   webdav: { max_uploads: number }
   torrents: TorrentLimits
 }
@@ -60,6 +61,9 @@ export interface TorrentLimits {
   choose_minutes: number
   file_max_kb: number
 }
+
+export const RETENTION_DAYS = [1, 7, 30, 90] as const
+export type RetentionDays = (typeof RETENTION_DAYS)[number]
 
 export type SettingsPatch = { [G in keyof Settings]?: Partial<Settings[G]> }
 
@@ -83,6 +87,7 @@ export const DEFAULT_SETTINGS: Settings = {
   telegram: { chat_folder: true },
   torrents: { max_size_mb: 0, max_files: 1000, max_per_user: 2, max_active: 3, stall_minutes: 30, metadata_minutes: 10, choose_minutes: 60, file_max_kb: 8192 },
   webdav: { max_uploads: 4 },
+  trash: { enabled: true, retention_days: 30 },
 }
 
 export function mergeSettings(base: Settings, patch: SettingsPatch): Settings {
@@ -93,6 +98,7 @@ export function mergeSettings(base: Settings, patch: SettingsPatch): Settings {
     telegram: { ...base.telegram, ...patch.telegram },
     torrents: { ...base.torrents, ...patch.torrents },
     webdav: { ...base.webdav, ...patch.webdav },
+    trash: { ...base.trash, ...patch.trash },
   }
 }
 

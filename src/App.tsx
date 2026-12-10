@@ -17,6 +17,7 @@ const SearchPage = lazy(() => import('@/pages/search').then((m) => ({ default: m
 const SharePage = lazy(() => import('@/pages/share').then((m) => ({ default: m.SharePage })))
 const SettingsPage = lazy(() => import('@/pages/settings').then((m) => ({ default: m.SettingsPage })))
 const TasksPage = lazy(() => import('@/pages/tasks').then((m) => ({ default: m.TasksPage })))
+const TrashPage = lazy(() => import('@/pages/trash').then((m) => ({ default: m.TrashPage })))
 const TelegramPage = lazy(() => import('@/pages/telegram').then((m) => ({ default: m.TelegramPage })))
 const UserPage = lazy(() => import('@/pages/user').then((m) => ({ default: m.UserPage })))
 const UsersPage = lazy(() => import('@/pages/users').then((m) => ({ default: m.UsersPage })))
@@ -50,6 +51,7 @@ function AppRoutes() {
         <Route path="/search" element={<SearchPage />} />
         <Route path="/tasks" element={<TasksPage />} />
         <Route path="/drives" element={<DrivesPage />} />
+        <Route path="/trash" element={<TrashPage />} />
         <Route path="/invitations" element={<InvitationsPage />} />
         <Route path="/account" element={<AccountPage />} />
         <Route path="/settings" element={<SettingsPage />} />

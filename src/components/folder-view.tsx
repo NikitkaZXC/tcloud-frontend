@@ -76,13 +76,14 @@ import { load, save } from '@/lib/prefs'
 import { markRead } from '@/lib/reads'
 import { fileName, storageName } from '@/lib/names'
 import { trackTask } from '@/lib/tasks'
+import { RESTORED, restoreMany, trashPolicy, undoText } from '@/lib/trash'
 import { archiveError, archiveName, selectionPayload } from '@/lib/archive'
-import type { ArchiveFormat, Folder, FolderDeleteResponse, FolderListing, Task, TFile } from '@/lib/types'
+import type { ArchiveFormat, FileDeleteResponse, Folder, FolderDeleteResponse, FolderListing, Task, TFile } from '@/lib/types'
 import { getLang, t } from '@/lib/i18n'
 
 const ARCHIVE_FORMATS: ArchiveFormat[] = ['zip', '7z', 'tar.gz', 'tar.bz2', 'tar.xz']
 const PREFETCH_STALE_MS = 10_000
-const DELETED = [['folder'], ['storages'], ['account'], ['activity'], ['search'], ['mimes']]
+const DELETED = [['folder'], ['storages'], ['account'], ['activity'], ['search'], ['mimes'], ['trash']]
 
 const link = (path: string) => `/files?path=${encodeURIComponent(path)}`
 const folderKey = (path: string) => `d:${path}`
@@ -136,7 +137,7 @@ function ArchiveMenu({ onArchive, label = t('folder.archiveFolder'), children }:
   )
 }
 
-function FileMenu({ file, onOpen, onDelete, onShare, skip }: { file: TFile; onOpen: () => void; onDelete: () => void; onShare?: () => void; skip: boolean }) {
+function FileMenu({ file, onOpen, onDelete, onShare, skip, note }: { file: TFile; onOpen: () => void; onDelete: () => void; onShare?: () => void; skip: boolean; note: string }) {
   const [confirm, setConfirm] = useState(false)
   return (
     <DropdownMenu>
@@ -145,7 +146,7 @@ function FileMenu({ file, onOpen, onDelete, onShare, skip }: { file: TFile; onOp
           <MoreHorizontalIcon />
         </Button>
       </DropdownMenuTrigger>
-      <Confirm title={t('folder.deleteFileQ', { name: file.name })} open={confirm} onOpenChange={setConfirm} onConfirm={onDelete}>
+      <Confirm title={t('folder.deleteFileQ', { name: file.name })} description={note} open={confirm} onOpenChange={setConfirm} onConfirm={onDelete}>
         <span hidden />
       </Confirm>
       <DropdownMenuContent align="end">
@@ -331,16 +332,30 @@ export function FolderView({ path }: { path: string }) {
     },
     describe: archiveError,
   })
+  const policy = trashPolicy(me, storage, settings.trash)
+  const deleteNote = policy ? (policy.enabled ? t('trash.noteOn', { n: policy.retention_days }) : t('trash.noteOff')) : t('trash.noteMaybe')
+  const undo = (ids: string[]) =>
+    restoreMany(ids).then((summary) => {
+      RESTORED.forEach((queryKey) => queryClient.invalidateQueries({ queryKey }))
+      if (!summary.unrestored) toast.success(undoText(summary))
+      else toast.error(undoText(summary), { action: { label: t('trash.open'), onClick: () => navigate('/trash') } })
+    })
+  const announce = (ids: (string | null)[], single: boolean) => {
+    if (!ids.length) return
+    const moved = ids.filter((id): id is string => !!id)
+    if (moved.length) toast.success(single ? t('trash.moved') : t('trash.movedItems', { n: moved.length }), { action: { label: t('trash.undo'), onClick: () => void undo(moved) } })
+    else toast.success(single ? t('trash.forever') : t('trash.foreverItems', { n: ids.length }))
+  }
   const removeFolder = useAction((target: string) => api.del<FolderDeleteResponse>('/folders', { path: target }), {
     invalidate: DELETED,
     onSuccess: (result) => {
-      toast.success(t('folder.deletedFiles', { n: result.deleted_files }))
+      announce([result.trash_id], true)
       if (result.path === path) navigate(link(parentPath(path)))
     },
   })
-  const removeFile = useAction((file: TFile) => api.del(`/files/${file.uuid}`), {
+  const removeFile = useAction((file: TFile) => api.del<FileDeleteResponse>(`/files/${file.uuid}`), {
     invalidate: DELETED,
-    success: t('folder.fileDeleted'),
+    onSuccess: (result) => announce([result.trash_id], true),
   })
 
   function choose(list: Picked[]) {
@@ -354,20 +369,19 @@ export function FolderView({ path }: { path: string }) {
   }
 
   async function bulkDelete() {
-    let failed = 0
+    const ids: (string | null)[] = []
     for (const key of picked) {
       const target = key.slice(2)
       try {
-        if (key.startsWith('d:')) await api.del('/folders', { path: target })
-        else await api.del(`/files/${target}`)
+        const result = key.startsWith('d:') ? await api.del<FolderDeleteResponse>('/folders', { path: target }) : await api.del<FileDeleteResponse>(`/files/${target}`)
+        ids.push(result.trash_id)
       } catch (e) {
-        failed++
         showError(e)
       }
     }
     setSelected(new Set())
     DELETED.forEach((queryKey) => queryClient.invalidateQueries({ queryKey }))
-    toast.success(t('folder.deletedItems', { n: picked.length - failed }))
+    announce(ids, false)
   }
 
   const handler = useRef<(action: FolderAction) => void>(() => undefined)
@@ -546,8 +560,8 @@ export function FolderView({ path }: { path: string }) {
       <Button variant="ghost" size="icon-sm" className="max-sm:hidden" aria-label={t('folder.copyLink')} onClick={() => copy(absoluteUrl(downloadUrl(file)), t('folder.copiedLink'))}>
         <LinkIcon />
       </Button>
-      <FileMenu file={file} skip={skipConfirm} onOpen={() => setOpened(file)} onDelete={() => removeFile.mutate(file)} onShare={manages ? () => setSharing({ target: { file_id: file.uuid }, name: file.name }) : undefined} />
-      <Confirm skip={skipConfirm} title={t('folder.deleteFileQ', { name: file.name })} onConfirm={() => removeFile.mutate(file)}>
+      <FileMenu file={file} skip={skipConfirm} note={deleteNote} onOpen={() => setOpened(file)} onDelete={() => removeFile.mutate(file)} onShare={manages ? () => setSharing({ target: { file_id: file.uuid }, name: file.name }) : undefined} />
+      <Confirm skip={skipConfirm} title={t('folder.deleteFileQ', { name: file.name })} description={deleteNote} onConfirm={() => removeFile.mutate(file)}>
         <Button variant="ghost" size="icon-sm" className="max-sm:hidden" aria-label={t('folder.deleteName', { name: file.name })}>
           <Trash2Icon />
         </Button>
@@ -565,7 +579,7 @@ export function FolderView({ path }: { path: string }) {
       <Confirm
         skip={skipConfirm}
         title={t('folder.deleteFolderQ', { name: folder.name })}
-        description={t('folder.deleteFolderHint')}
+        description={deleteNote}
         onConfirm={() => removeFolder.mutate(folder.path)}
       >
         <Button variant="ghost" size="icon-sm" aria-label={t('folder.deleteFolderName', { name: folder.name })}>
@@ -765,7 +779,7 @@ export function FolderView({ path }: { path: string }) {
           <Confirm
             skip={skipConfirm}
             title={t('folder.deleteFolderQ', { name: fileName(path) })}
-            description={t('folder.deleteFolderHint')}
+            description={deleteNote}
             onConfirm={() => removeFolder.mutate(path)}
           >
             <Button variant="destructive">
@@ -836,7 +850,7 @@ export function FolderView({ path }: { path: string }) {
           <Confirm
             skip={skipConfirm && picked.length === 1}
             title={t('folder.deleteSelectedQ', { n: picked.length })}
-            description={t('folder.deleteSelectedHint')}
+            description={deleteNote}
             open={confirmBulk}
             onOpenChange={setConfirmBulk}
             onConfirm={bulkDelete}

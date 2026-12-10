@@ -333,6 +333,50 @@ export interface UploadSession {
 export interface FolderDeleteResponse {
   path: string
   deleted_files: number
+  trash_id: string | null
+}
+
+export interface FileDeleteResponse {
+  trash_id: string | null
+}
+
+export interface TrashItem {
+  id: string
+  storage_id: string
+  storage_name: string | null
+  path: string
+  name: string
+  kind: 'file' | 'folder'
+  size: number
+  files: number
+  deleted_by: string | null
+  deleted_at: string
+  purge_at: string
+  lost: boolean
+  lost_files: number
+}
+
+export interface TrashList {
+  items: TrashItem[]
+  total: number
+  limit: number
+  offset: number
+  has_more: boolean
+  purging: number
+}
+
+export interface TrashRestore {
+  path: string
+  kind: 'file' | 'folder'
+  restored_files: number
+  lost_files: number
+  replaced: number
+  renamed: number
+}
+
+export interface TrashPurge {
+  entries: number
+  files: number
 }
 
 export interface FoundFile extends TFile {
