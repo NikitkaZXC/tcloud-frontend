@@ -123,6 +123,8 @@ flowchart LR
   (`credentials: same-origin`).
 - The proxy must preserve `Host` (Vite does by default, nginx via `proxy_set_header Host $http_host`): the backend
   compares `Origin` with `Host`, otherwise state-changing requests get `403 cross_site_request`.
+- Vite's own CORS middleware is off (`server.cors: false`): it answered every `OPTIONS` with `204` before the proxy, so
+  WebDAV clients never saw the backend's `DAV`/`Allow` headers on `/dav`. Same origin needs no CORS.
 - For `/api/`, nginx turns off response buffering and uses 1 h timeouts, so downloads stream. The request body in
   `/api/` is limited by `client_max_body_size 1m` (larger gets `413` from nginx and never reaches the backend):
   otherwise anyone, even without auth, could send a gigabyte of JSON, for example to `/api/auth/signin`. Only the
