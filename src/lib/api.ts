@@ -70,7 +70,7 @@ export const queryRetryDelay = (count: number, error: unknown) => (retryAfter(er
 
 const NO_REFRESH = new Set(['/auth/signin', '/auth/refresh', '/auth/logout', '/auth/register', '/auth/register/challenge'])
 const NO_RATE_TOAST = new Set(['/auth/signin', '/auth/register', '/auth/register/challenge'])
-const NO_RATE_TOAST_PATTERN = /^\/public\/shares\/[^/]+\/unlock$/
+const NO_RATE_TOAST_PATTERN = /^\/public\/shares\/[^/]+\/(unlock|archives(\/[^/]+)?)$/
 
 let refreshing: Promise<boolean> | null = null
 

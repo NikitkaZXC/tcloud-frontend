@@ -48,7 +48,7 @@ Pages (`src/App.tsx`): `/login`, `/register`, `/dashboard`, `/files` (storages; 
 | `GET /invitations`, `POST /invitations/{id}/accept`, `DELETE /invitations/{id}` | invitee accepts or declines |
 | `POST/GET /shares`, `PATCH/DELETE /shares/{id}`, `POST /shares/close`, `GET /storages/{id}/shares` | public share links, close access |
 | `GET /storages/{id}/access?path=` | who has access to a storage or folder (access panel) |
-| `GET /public/shares/{token}` (+ `/unlock`, `/items`, `/files/{id}/download\|thumb`, `/uploads`) | the public `/s/:token` page |
+| `GET /public/shares/{token}` (+ `/unlock`, `/items`, `/files/{id}/download\|thumb`, `/uploads`, `/archives`, `/archives/{id}[/download]`) | the public `/s/:token` page |
 | `GET /telegram`, `POST /telegram/{session}/qr\|code\|sign-in\|password\|logout` | sign-in for the three Telegram sessions |
 
 Full API: [tcloud-backend docs](https://github.com/NikitkaZXC/tcloud-backend/tree/main/docs); response types:

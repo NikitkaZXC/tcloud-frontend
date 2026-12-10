@@ -1,8 +1,9 @@
-import { api, request, toError, withQuery } from './api'
+import { api, ApiError, request, toError, withQuery } from './api'
+import { archiveError } from './archive'
 import { formatBytes } from './format'
 import { type Key, t } from './i18n'
 import { call } from './upload'
-import type { Grant, Me, PublicListing, PublicShare, ShareClosed, ShareCreated, ShareLink } from './types'
+import type { ArchiveFormat, Grant, Me, PublicArchive, PublicListing, PublicShare, ShareClosed, ShareCreated, ShareLink } from './types'
 
 export type ShareMode = 'view' | 'upload' | 'both'
 export type ShareTarget = { path: string } | { file_id: string }
@@ -100,12 +101,29 @@ export const publicDownloadUrl = (token: string, id: string) => `/api${base(toke
 export const publicThumbUrl = (token: string, file: { id: string; kind: string; updated_at: string }) =>
   file.kind === 'audio' ? null : `/api${base(token)}/files/${file.id}/thumb?v=${encodeURIComponent(file.updated_at)}`
 
-export async function publicDownload(token: string, file: { id: string; name: string }) {
-  const url = publicDownloadUrl(token, file.id)
+export const publicDownload = (token: string, file: { id: string; name: string }) => probeDownload(publicDownloadUrl(token, file.id), file.name)
+
+export const startPublicArchive = (token: string, body: { folders?: string[]; files?: string[]; format?: ArchiveFormat }) =>
+  request<PublicArchive>('POST', `${base(token)}/archives`, { json: body, retry: false })
+export const publicArchive = (token: string, id: string) => request<PublicArchive>('GET', `${base(token)}/archives/${id}`, { retry: false })
+export const publicArchiveUrl = (token: string, id: string) => `/api${base(token)}/archives/${id}/download`
+
+const PUBLIC_ARCHIVE_ERRORS: Record<string, Key> = {
+  archive_in_progress: 'public.archiveBusy',
+  temp_quota_exceeded: 'public.archiveNoSpace',
+  insufficient_storage: 'public.archiveNoSpace',
+}
+
+export function publicArchiveError(error: unknown): string {
+  const key = error instanceof ApiError ? PUBLIC_ARCHIVE_ERRORS[error.code] : undefined
+  return key ? t(key) : archiveError(error)
+}
+
+export async function probeDownload(url: string, name: string) {
   const probe = await fetch(url, { credentials: 'same-origin', headers: { Range: 'bytes=0-0' } })
   if (!probe.ok) throw await toError(probe)
   await probe.body?.cancel()
-  const anchor = Object.assign(document.createElement('a'), { href: url, download: file.name })
+  const anchor = Object.assign(document.createElement('a'), { href: url, download: name })
   anchor.click()
 }
 

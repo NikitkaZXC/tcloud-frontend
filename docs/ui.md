@@ -187,7 +187,8 @@ center holds the logo (`favicon.svg`, 22 %, `excavate`, error correction `H`), a
   thousands of long paths; `archive_in_progress` when the user already has an archive being built) get readable
   phrases (`archiveError`). At a storage root the frontend sends `name` "<storage>-selection" (`archiveName`), otherwise
   the backend would name the archive by uuid; `taskTitle` everywhere replaces the storage uuid in an archive name with
-  its name.
+  its name. Both buttons show for everyone who opens the folder, grantees included (no client permission check: a
+  read grant is enough on the backend, anything else surfaces as `403`).
 - **Keys**: `/` search, `Ctrl/Cmd+A` select all, `Esc` clear the selection, `Del`/`Backspace` delete the selection
   (with confirmation). Copy the path and the download link with a button in the row and in the file card.
 - **Folder uploads**: "Upload folder" (`webkitdirectory`) and drag and drop (`src/lib/dir-upload.ts`) keep the
@@ -370,6 +371,18 @@ and every call uses `request(..., {retry: false})` so a visitor's own session is
 - File link: thumbnail, size, «Preview» (media) and «Download».
 - View: paged listing (`/items`, 50 per page, `LoadMore`), relative `?path=` in the page URL, breadcrumbs starting at
   the link root, thumbnails (`/files/{id}/thumb`), preview dialog and download (`/files/{id}/download`).
+- «Download folder» on View links (`FolderArchive`): `POST …/archives` `{folders: [path], format: "zip"}` for the
+  current folder (`""` = the whole link folder at its root, subfolders included) → the state is polled with
+  `GET …/archives/{id}` every 1.5 s (`ARCHIVE_POLL_MS`, `retry: false`, query `['public-archive', token, id]`) and shown
+  inline: queue position, stage + percent and a progress bar; on `done` the archive is downloaded once through the same
+  probe as files (`probeDownload` on `…/archives/{id}/download`) and a «Archive ready: <name>» link stays as a fallback.
+  The archive id lives only in component state (a reload forgets it; the backend allows one unfinished archive per
+  link, so a second visitor gets `409 archive_in_progress` → «already being built, wait»). `429` on start counts down
+  on the button, on a poll it waits `retry_after` and polls again (no shared toast for `…/archives*`); `507`
+  (`insufficient_storage`, `temp_quota_exceeded` = the creator's quota) → «no room right now»; the rest through
+  `archiveError` (`too_many_items`, `too_large`, `*_not_found`) or `error.<code>` (`share_forbidden`,
+  `archive_expired`, `archive_not_ready`); a `failed` task shows its `error`, `cancelled` (link revoked or expired) a
+  line of its own. The page has no selection, so there is no archive of a selection.
 - Upload (View + upload: into the current folder; Upload only: drop zone and nothing else, with an antivirus note):
   drop zone + file picker, one raw `POST …/uploads?name=&path=` at a time over XHR (`publicUpload`, progress, no
   refresh on 401). Before sending, `uploadProblem` checks each file against `max_file_size` and `upload_bytes_left`

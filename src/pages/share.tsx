@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { DownloadIcon, EyeIcon, FolderIcon, LockIcon, UploadIcon } from 'lucide-react'
-import { type DragEvent, type FormEvent, type MouseEvent, useRef, useState } from 'react'
+import { ArchiveIcon, DownloadIcon, EyeIcon, FolderIcon, LockIcon, UploadIcon } from 'lucide-react'
+import { type DragEvent, type FormEvent, type MouseEvent, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { LoadMore } from '@/components/folder-view'
@@ -11,12 +11,13 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { Progress } from '@/components/ui/progress'
-import { ApiError, errorMessage, retryAfter } from '@/lib/api'
+import { ApiError, errorMessage, errorText, retryAfter } from '@/lib/api'
 import { DEFAULT_SORT, listingParams } from '@/lib/files'
 import { filesCount, formatBytes, formatDate, formatDuration } from '@/lib/format'
 import { useCountdown } from '@/hooks/use-countdown'
 import { getLang, t } from '@/lib/i18n'
-import { publicDownload, publicDownloadUrl, publicInfo, publicItems, publicThumbUrl, publicUpload, unlockShare, uploadProblem } from '@/lib/shares'
+import { probeDownload, publicArchive, publicArchiveError, publicArchiveUrl, publicDownload, publicDownloadUrl, publicInfo, publicItems, publicThumbUrl, publicUpload, startPublicArchive, unlockShare, uploadProblem } from '@/lib/shares'
+import { stageLabel, statusLabel } from '@/lib/tasks'
 import type { PublicFile, PublicShare } from '@/lib/types'
 import { AuthError, AuthShell, PasswordInput } from '@/pages/login'
 
@@ -232,6 +233,7 @@ function Browser({ token, name, upload }: { token: string; name: string; upload:
           {formatBytes(head.size)} · {filesCount(head.total_files)}
         </p>
       )}
+      <FolderArchive token={token} path={path} />
       {upload && <Drop token={token} info={upload} path={path} />}
       {items.isPending && <p className="text-sm text-muted-foreground">{t('common.loading')}</p>}
       {items.error && <p className="text-destructive">{errorMessage(items.error)}</p>}
@@ -267,6 +269,79 @@ function Browser({ token, name, upload }: { token: string; name: string; upload:
       {items.hasNextPage && <LoadMore loading={items.isFetchingNextPage} failed={items.isFetchNextPageError} onMore={() => items.fetchNextPage()} left={total - entries.length} />}
       <Preview token={token} file={preview} onClose={() => setPreview(null)} />
     </div>
+  )
+}
+
+const ARCHIVE_POLL_MS = 1500
+const FINISHED = new Set(['done', 'failed', 'cancelled'])
+
+function FolderArchive({ token, path }: { token: string; path: string }) {
+  const [id, setId] = useState<string | null>(null)
+  const [until, setUntil] = useState<number | null>(null)
+  const wait = useCountdown(until)
+  const fetched = useRef<string | null>(null)
+  const start = useMutation({
+    mutationFn: () => startPublicArchive(token, { folders: [path], format: 'zip' }),
+    onMutate: () => {
+      setUntil(null)
+      setId(null)
+    },
+    onSuccess: (task) => setId(task.id),
+    onError: (error) => {
+      const retry = retryAfter(error)
+      if (retry) setUntil(Date.now() + retry * 1000)
+    },
+  })
+  const state = useQuery({
+    queryKey: ['public-archive', token, id],
+    queryFn: () => publicArchive(token, id!),
+    enabled: !!id,
+    retry: false,
+    refetchInterval: (query) => {
+      if (query.state.data && FINISHED.has(query.state.data.status)) return false
+      if (!query.state.error) return ARCHIVE_POLL_MS
+      const retry = retryAfter(query.state.error)
+      return retry ? retry * 1000 : false
+    },
+  })
+  const task = id ? state.data : undefined
+  const url = task?.status === 'done' && task.archive ? publicArchiveUrl(token, task.id) : null
+
+  useEffect(() => {
+    if (!url || !task?.archive || fetched.current === task.id) return
+    fetched.current = task.id
+    probeDownload(url, task.archive.name).catch((error) => toast.error(errorMessage(error)))
+  }, [url, task, token])
+
+  const fatal = state.error && !retryAfter(state.error) ? state.error : null
+  const busy = start.isPending || (!!id && !fatal && !(task && FINISHED.has(task.status)))
+  const problem =
+    start.error && !retryAfter(start.error) ? publicArchiveError(start.error) : fatal ? publicArchiveError(fatal) : task?.status === 'failed' ? errorText(task.error) || statusLabel('failed') : task?.status === 'cancelled' ? t('public.archiveCancelled') : ''
+  const progress =
+    !busy ? null : !task ? t('public.archiveStarting') : task.status === 'queued' ? (task.queue_position ? t('tasks.queuePosition', { n: task.queue_position }) : statusLabel('queued')) : stageLabel(task.stage)
+
+  return (
+    <section aria-label={t('folder.downloadFolder')} className="grid gap-2">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button variant="outline" disabled={busy || wait > 0} onClick={() => start.mutate()}>
+          <ArchiveIcon /> {wait > 0 ? t('login.wait', { time: formatDuration(wait) }) : t('folder.downloadFolder')}
+        </Button>
+        <span aria-live="polite" className="text-xs text-muted-foreground tabular-nums">
+          {progress && `${progress}${task?.status === 'running' && task.progress != null ? ` · ${Math.round(task.progress)}%` : ''}`}
+          {url && task?.archive && (
+            <a href={url} download={task.archive.name} className="hover:underline">
+              {t('public.archiveReady', { name: task.archive.name })}
+            </a>
+          )}
+        </span>
+      </div>
+      {task?.status === 'running' && task.progress != null && <Progress value={task.progress} />}
+      {problem && (
+        <p role="alert" className="text-xs text-destructive">
+          {problem}
+        </p>
+      )}
+    </section>
   )
 }
 
