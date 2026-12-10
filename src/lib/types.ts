@@ -294,6 +294,10 @@ export interface FolderDeleteResponse {
   trash_id: string | null
 }
 
+export interface FileDeleteResponse {
+  trash_id: string | null
+}
+
 export interface TrashItem {
   id: string
   storage_id: string

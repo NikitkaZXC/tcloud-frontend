@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { json } from '@/test-utils'
-import { canEmptyAll, daysLeft, nextOffset, ownsStorage, restoredText, restoreOrClash, trashPolicy, trashWhere } from './trash'
+import { canEmptyAll, daysLeft, nextOffset, ownsStorage, restoredText, restoreMany, restoreOrClash, trashPolicy, trashWhere, undoText } from './trash'
 import type { TrashItem, TrashList } from './types'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -72,5 +72,20 @@ describe('trash', () => {
   it('throws other restore errors', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json(410, { error: { code: 'trash_item_lost', message: '' } })))
     await expect(restoreOrClash(item)).rejects.toMatchObject({ code: 'trash_item_lost' })
+  })
+
+  it('undoes several deletes and counts what is left for the trash page', async () => {
+    const fetch = vi.fn(async (url: string) => {
+      if (url.includes('/e2/')) return json(409, { error: { code: 'conflict', message: '' } })
+      if (url.includes('/e3/')) return json(410, { error: { code: 'trash_item_lost', message: '' } })
+      return json(200, { path: 'p', kind: 'folder', restored_files: 3, lost_files: 0, replaced: 0, renamed: 0 })
+    })
+    vi.stubGlobal('fetch', fetch)
+    const summary = await restoreMany(['e1', 'e2', 'e3'])
+    expect(summary).toEqual({ restored_files: 3, lost_files: 0, unrestored: 2 })
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/api/trash/e1/restore', '/api/trash/e2/restore', '/api/trash/e3/restore'])
+    expect(undoText(summary)).toBe('Восстановлено 3 файла · 2 не восстановлено — завершите в корзине')
+    expect(undoText({ restored_files: 0, lost_files: 0, unrestored: 1 })).toBe('1 не восстановлен — завершите в корзине')
+    expect(undoText({ restored_files: 1, lost_files: 0, unrestored: 0 })).toBe('Восстановлен 1 файл')
   })
 })

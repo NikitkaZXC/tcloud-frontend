@@ -61,7 +61,33 @@ export async function restoreOrClash(item: TrashItem, onConflict?: 'replace' | '
   }
 }
 
-export function restoredText(result: TrashRestore): string {
+export function restoredText(result: Pick<TrashRestore, 'restored_files' | 'lost_files'>): string {
   const text = t('trash.restored', { n: result.restored_files })
   return result.lost_files ? `${text} · ${t('trash.restoredLost', { n: result.lost_files })}` : text
+}
+
+export interface RestoreSummary {
+  restored_files: number
+  lost_files: number
+  unrestored: number
+}
+
+export async function restoreMany(ids: string[]): Promise<RestoreSummary> {
+  const summary = { restored_files: 0, lost_files: 0, unrestored: 0 }
+  for (const id of ids) {
+    try {
+      const result = await restoreTrash(id)
+      summary.restored_files += result.restored_files
+      summary.lost_files += result.lost_files
+    } catch {
+      summary.unrestored++
+    }
+  }
+  return summary
+}
+
+export function undoText(summary: RestoreSummary): string {
+  if (!summary.unrestored) return restoredText(summary)
+  const left = t('trash.undoLeft', { n: summary.unrestored })
+  return summary.restored_files ? `${restoredText(summary)} · ${left}` : left
 }
