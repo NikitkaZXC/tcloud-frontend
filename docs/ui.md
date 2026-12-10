@@ -417,10 +417,10 @@ and every call uses `request(..., {retry: false})` so a visitor's own session is
   `share_unlock` cookie is HttpOnly and handled by the browser, the password goes only in the JSON body); any `404`
   shows one "link not found or expired" panel. Wrong passwords back off on the server: `429 rate_limited` with
   `retry_after` shows the error with a countdown and disables «Open» until it ends (`useCountdown`).
-- Downloads and thumbnails of one link are capped (`429 rate_limited`, `retry_after` 5): «Download» first probes the
+- Downloads of one link are capped (`429 rate_limited`, `retry_after` 5): «Download» first probes the
   URL with `Range: bytes=0-0` (`publicDownload`) and on an error shows a toast instead of a broken browser download, then
-  starts the real download through a hidden `<a download>`; thumbnails retry `PUBLIC_THUMB_RETRIES` (3) times
-  `THUMB_RETRY_MS` (5 s) apart (`Thumb` `retries`, `&r=<n>`) before falling back to the kind icon.
+  starts the real download through a hidden `<a download>`. Thumbnails are not capped per link and behave like in the
+  app: `Thumb` with `publicThumbUrl`, a failed one (`404` for files without a preview) shows the kind icon, no retry.
 - File link: thumbnail, size, «Preview» (media) and «Download».
 - View: paged listing (`/items`, 50 per page, `LoadMore`), relative `?path=` in the page URL, breadcrumbs starting at
   the link root, thumbnails (`/files/{id}/thumb`), preview dialog and download (`/files/{id}/download`).

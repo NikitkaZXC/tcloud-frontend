@@ -1,17 +1,20 @@
-import { act, fireEvent, render } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { THUMB_RETRY_MS, Thumb } from './thumb'
-
-afterEach(() => vi.useRealTimers())
+import { fireEvent, render } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import { Thumb } from './thumb'
 
 describe('Thumb', () => {
-  it('retries a failed public thumbnail later before falling back to the icon', () => {
-    vi.useFakeTimers()
-    const { container } = render(<Thumb file={{ kind: 'photo' }} src="/api/public/shares/t/files/f/thumb?v=1" retries={1} />)
-    fireEvent.error(container.querySelector('img')!)
-    act(() => vi.advanceTimersByTime(THUMB_RETRY_MS))
-    expect(container.querySelector('img')!.getAttribute('src')).toBe('/api/public/shares/t/files/f/thumb?v=1&r=1')
+  it('shows the public thumbnail and falls back to the kind icon at once when it fails', () => {
+    const src = '/api/public/shares/t/files/f/thumb?v=1'
+    const { container, unmount } = render(<Thumb file={{ kind: 'photo' }} src={src} />)
+    expect(container.querySelector('img')!.getAttribute('src')).toBe(src)
     fireEvent.error(container.querySelector('img')!)
     expect(container.querySelector('img')).toBeNull()
+    expect(container.querySelector('svg')).not.toBeNull()
+    unmount()
+    expect(render(<Thumb file={{ kind: 'photo' }} src={src} />).container.querySelector('img')).toBeNull()
+  })
+
+  it('never requests a thumbnail for audio', () => {
+    expect(render(<Thumb file={{ kind: 'audio' }} src={null} />).container.querySelector('img')).toBeNull()
   })
 })
