@@ -111,8 +111,9 @@ flowchart TD
 ```mermaid
 flowchart LR
     browser["Browser<br/>fetch / XHR / links"] -- "/api/*, cookie access/refresh" --> proxy
+    dav["WebDAV client<br/>Finder / Explorer / rclone"] -- "/dav/*, Basic auth" --> proxy
     subgraph proxy["one origin"]
-        vite["dev: Vite proxy<br/>vite.config.ts<br/>API_URL or 127.0.0.1:8000"]
+        vite["dev: Vite proxy /api, /dav/<br/>vite.config.ts<br/>API_URL or 127.0.0.1:8000"]
         nginx["Docker: nginx<br/>docker/nginx.conf.template<br/>API_UPSTREAM"]
     end
     proxy -- "Host preserved" --> backend["tcloud-backend<br/>FastAPI"]
@@ -131,11 +132,20 @@ flowchart LR
   `/api/uploads/sessions`, `/from-url` and the others are under the limit), `PUT /api/uploads/sessions/{id}` (chunks),
   `PUT /api/storages/{id}/photo` and the public share upload `POST /api/public/shares/{token}/uploads`. File bodies
   (`/api/files/{id}/download|thumb`, `/api/tasks/{id}/archive`, `/api/public/shares/{token}/files/{id}/download|thumb`)
-  get `gzip off` in their own `location`. A new streaming backend route must be added to these regexes. The public page
+  get `gzip off` in their own `location`. A new streaming backend route must be added to these regexes. WebDAV
+  (`/dav` and `/dav/*`, the backend's per-storage drives `/dav/<storage>/`, Basic auth) has its own regex `location ~
+  ^/dav(/|$)` with the same streaming settings as uploads (`client_max_body_size 0`, `proxy_request_buffering off`,
+  `proxy_buffering off`, 1 h timeouts) plus `gzip off` (`Content-Length`/`Range` intact). It is a regex, not a prefix,
+  so `/dav` without a slash is proxied too instead of getting nginx's automatic `301` to `http://…/dav/` (wrong scheme
+  behind TLS, and WebDAV clients do not follow it for `PROPFIND`); `/davx` still falls to the SPA. nginx proxies any
+  method (`PROPFIND`, `MKCOL`, `LOCK`, ...) and every request header (`Authorization`, `Depth`, `Destination`,
+  `Overwrite`, `Lock-Token`, `If`, `Timeout`) as is; the SPA `location /` never sees `/dav` (it would answer `405`). The
+  server-level security headers apply as on `/api/` (a CSP does not affect `207` XML read by a WebDAV client). The public page
   `/s/<token>` is served as the SPA by its own `location /s/` (`try_files /index.html =404`, served in place so the
   headers stay; same security headers and `Cache-Control: no-cache` as `/`, plus `X-Robots-Tag: noindex, nofollow`, so a
   link posted publicly is not indexed); `Referrer-Policy: no-referrer` keeps the token out of `Referer`.
-- Share tokens in logs: the access log uses `log_format redacted` (the stock `main` fields) with `$loggable_request` and
+- Share tokens in logs: the access log uses `log_format redacted` (the stock `main` fields, but `-` instead of
+  `$remote_user`, so the WebDAV Basic auth login is never logged; `Authorization` itself is not a log field) with `$loggable_request` and
   `$loggable_referer` (two `map`s at the top of the template) that replace the path segment after `/s/` and
   `/api/public/shares/` with `***` (`GET /s/***?path=a`, `/api/public/shares/***/files/...`), like the backend's own
   logs; other paths are logged unchanged. The error log cannot be redacted, so the share locations (`/s/` and the three
