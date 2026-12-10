@@ -6,13 +6,14 @@ import { Confirm } from '@/components/confirm'
 import { Ring, Section, StatusLight } from '@/components/fx'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Progress } from '@/components/ui/progress'
 import { useAction } from '@/hooks/use-action'
 import { useNow } from '@/hooks/use-countdown'
 import { GUARD_KEY, useGuard } from '@/hooks/use-guard'
 import { isAdmin, useMe } from '@/hooks/use-me'
 import { api, errorMessage } from '@/lib/api'
 import { formatShortDate, formatSpan } from '@/lib/format'
-import { configPatch, GUARD_FIELDS, guardAlert, guardRings, type GuardRing, SAFETY_DOC } from '@/lib/guard'
+import { configPatch, GUARD_FIELDS, GUARD_ORIGINS, GUARD_WINDOWS, guardAlert, guardRings, type GuardRing, type GuardWindow, type LoadTone, loadRows, SAFETY_DOC, sparkPoints } from '@/lib/guard'
 import { type Key, t } from '@/lib/i18n'
 import type { GuardConfig, GuardStatus } from '@/lib/types'
 
@@ -21,6 +22,72 @@ const className = (id: string) => t(`guard.class.${id}` as Key)
 function caption(ring: GuardRing) {
   if (ring.unpaced) return t('guard.unpaced')
   return t(ring.id === 'create' ? 'guard.perDay' : ring.id === 'download' ? 'guard.slots' : 'guard.perMinute', { n: ring.limit })
+}
+
+const BAR: Record<LoadTone, string> = {
+  ok: '[&_[data-slot=progress-indicator]]:bg-success',
+  busy: '[&_[data-slot=progress-indicator]]:bg-warning',
+  fail: '[&_[data-slot=progress-indicator]]:bg-destructive',
+}
+const TEXT: Record<LoadTone, string> = { ok: 'text-success', busy: 'text-warning', fail: 'text-destructive' }
+
+function Sparkline({ series, tone, label }: { series: number[]; tone: LoadTone; label: string }) {
+  return (
+    <svg viewBox="0 0 120 24" className={`h-6 w-30 shrink-0 ${TEXT[tone]}`} role="img" aria-label={label}>
+      <polyline points={sparkPoints(series, 120, 22)} transform="translate(0 1)" fill="none" stroke="currentColor" strokeWidth="1.5" />
+    </svg>
+  )
+}
+
+function GuardLoadView({ status }: { status: GuardStatus }) {
+  const [span, setSpan] = useState<GuardWindow>('1')
+  const load = status.stats.windows[span]
+  return (
+    <div className="grid gap-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="fx-label mr-auto">{t('guard.load')}</h3>
+        {GUARD_WINDOWS.map((key) => (
+          <Button key={key} type="button" size="sm" variant={span === key ? 'default' : 'outline'} aria-pressed={span === key} onClick={() => setSpan(key)}>
+            {t('guard.minutes', { n: key })}
+          </Button>
+        ))}
+      </div>
+      <ul className="grid gap-2 text-sm">
+        {loadRows(status, span).map((row) => (
+          <li key={row.id} className="fx-dotted flex flex-wrap items-center gap-x-4 gap-y-1 border-b pb-2">
+            <span className="w-24 shrink-0">{className(row.id)}</span>
+            {row.limit ? <Progress value={Math.min(row.ratio, 1) * 100} aria-label={className(row.id)} className={`h-2 min-w-24 flex-1 rounded-none ${BAR[row.tone]}`} /> : <span className="min-w-24 flex-1" />}
+            <span className={`w-28 tabular-nums ${row.limit ? TEXT[row.tone] : ''}`}>{row.limit ? t('guard.usedOf', { used: row.used, limit: row.limit }) : `${row.used} · ${t('guard.unpaced')}`}</span>
+            <span className="w-28 text-xs text-muted-foreground tabular-nums">{row.remaining != null && t('guard.left', { n: row.remaining })}</span>
+            <Sparkline series={row.series} tone={row.tone} label={t('guard.spark', { n: row.series.reduce((sum, value) => sum + value, 0) })} />
+          </li>
+        ))}
+      </ul>
+      <div className="grid gap-2">
+        <h3 className="fx-label">{t('guard.origins')}</h3>
+        <ul className="grid gap-1 text-sm sm:grid-cols-2">
+          {GUARD_ORIGINS.map((id) => {
+            const counts = load.origins[id]
+            const total = counts?.total ?? 0
+            return (
+              <li key={id} className={`flex flex-wrap gap-x-3 ${total ? '' : 'text-muted-foreground'}`}>
+                <span className="w-36">{t(`guard.origin.${id}` as Key)}</span>
+                <span className="tabular-nums">{total}</span>
+                {total > 0 && (
+                  <span className="text-xs text-muted-foreground">
+                    {Object.entries(counts?.actions ?? {})
+                      .map(([action, n]) => `${className(action)} ${n}`)
+                      .join(' · ')}
+                  </span>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      </div>
+      <p className={`text-sm ${load.flood_waits.total ? 'text-destructive' : 'text-muted-foreground'}`}>{t('guard.floodWaits', { n: load.flood_waits.total })}</p>
+    </div>
+  )
 }
 
 export function GuardBanner() {
@@ -84,6 +151,7 @@ export function GuardSection({ root }: { root: boolean }) {
               </li>
             ))}
           </ul>
+          {status.stats && <GuardLoadView status={status} />}
           <div className="fx-dotted flex flex-wrap items-center gap-3 border-t pt-5 text-sm">
             <StatusLight ok={!breaker.open} />
             <span className="fx-label">{t('guard.breaker')}</span>

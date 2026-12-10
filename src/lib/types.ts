@@ -581,7 +581,32 @@ export interface GuardConfig {
   daily_upload_gb: number
 }
 
+export type GuardOrigin = 'api' | 'share' | 'webdav' | 'torrent' | 'upload' | 'archive' | 'previews' | 'trash' | 'other'
+
+export interface GuardUsage {
+  used: number
+  limit: number | null
+  remaining: number | null
+}
+
+export interface GuardCounts {
+  total: number
+  actions: Partial<Record<GuardClass, number>>
+}
+
+export interface GuardLoad {
+  actions: Partial<Record<GuardClass, GuardUsage>>
+  origins: Partial<Record<GuardOrigin, GuardCounts>>
+  flood_waits: GuardCounts
+}
+
+export interface GuardStats {
+  windows: Record<'1' | '30' | '60', GuardLoad>
+  series: Partial<Record<GuardClass, number[]>>
+}
+
 export interface GuardStatus {
+  stats: GuardStats
   actions: Partial<Record<GuardClass, GuardAction>>
   breaker: GuardBreaker
   floods: GuardFlood[]
