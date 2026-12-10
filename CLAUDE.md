@@ -15,7 +15,7 @@ Web UI for `../tcloud-backend` (FastAPI, Telegram-backed file storage). Vite + R
 Nothing but Docker on the host: every npm command runs in the `dev` service of `docker-compose.dev.yml` (`node:26-alpine`, sources bind-mounted, `node_modules` in a named volume, `npm ci` on start when `package-lock.json` differs from `node_modules/.lock`).
 
 ```bash
-make dev / dev-logs / dev-down   # Vite on 127.0.0.1:5173, HMR, /api and /dav/ → API_URL (container default http://host.docker.internal:8000, host default http://127.0.0.1:8000)
+make dev / dev-logs / dev-down   # Vite on 127.0.0.1:5173, HMR, /api and /dav, /dav/* → API_URL (container default http://host.docker.internal:8000, host default http://127.0.0.1:8000)
 make test       # vitest --maxWorkers=2 (more workers time out in the 4 GB Docker VM next to the backend); src/**/*.test.ts, component tests *.test.tsx with jsdom + Testing Library
 make lint       # oxlint
 make build      # tsc -b && vite build

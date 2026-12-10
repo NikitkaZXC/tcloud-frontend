@@ -113,7 +113,7 @@ flowchart LR
     browser["Browser<br/>fetch / XHR / links"] -- "/api/*, cookie access/refresh" --> proxy
     dav["WebDAV client<br/>Finder / Explorer / rclone"] -- "/dav/*, Basic auth" --> proxy
     subgraph proxy["one origin"]
-        vite["dev: Vite proxy /api, /dav/<br/>vite.config.ts<br/>API_URL or 127.0.0.1:8000"]
+        vite["dev: Vite proxy /api, /dav<br/>vite.config.ts<br/>API_URL or 127.0.0.1:8000"]
         nginx["Docker: nginx<br/>docker/nginx.conf.template<br/>API_UPSTREAM"]
     end
     proxy -- "Host preserved" --> backend["tcloud-backend<br/>FastAPI"]
@@ -127,10 +127,12 @@ flowchart LR
   `/api/` is limited by `client_max_body_size 1m` (larger gets `413` from nginx and never reaches the backend):
   otherwise anyone, even without auth, could send a gigabyte of JSON, for example to `/api/auth/signin`. Only the
   routes that read the body as a stream have no limit and no request buffering (`client_max_body_size 0`,
-  `proxy_request_buffering off`), in a separate regex `location`
-  `^/api/(uploads|uploads/sessions/[^/]+|storages/[^/]+/photo|public/shares/[^/]+/uploads)$`: `POST /api/uploads` (exactly this path;
-  `/api/uploads/sessions`, `/from-url` and the others are under the limit), `PUT /api/uploads/sessions/{id}` (chunks),
-  `PUT /api/storages/{id}/photo` and the public share upload `POST /api/public/shares/{token}/uploads`. File bodies
+  `proxy_request_buffering off`), in separate regex `location`s
+  `^/api/(uploads|uploads/sessions/[^/]+|uploads/torrents/file|storages/[^/]+/photo)$` and
+  `^/api/public/shares/[^/]+/uploads$`: `POST /api/uploads` (exactly this path; `/api/uploads/sessions`, `/from-url`,
+  `/api/uploads/torrents` and the others are under the limit), `PUT /api/uploads/sessions/{id}` (chunks), the `.torrent`
+  body `POST /api/uploads/torrents/file`, `PUT /api/storages/{id}/photo` and the public share upload
+  `POST /api/public/shares/{token}/uploads`. File bodies
   (`/api/files/{id}/download|thumb`, `/api/tasks/{id}/archive`, `/api/public/shares/{token}/files/{id}/download|thumb`,
   `/api/public/shares/{token}/archives/{id}/download`)
   get `gzip off` in their own `location`. A new streaming backend route must be added to these regexes. WebDAV

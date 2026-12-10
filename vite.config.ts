@@ -25,6 +25,6 @@ export default defineConfig({
     coverage: { provider: 'v8', include: ['src/**/*.{ts,tsx}'], exclude: ['src/**/*.test.{ts,tsx}', 'src/components/ui/**'] },
   },
   server: {
-    proxy: { '/api': api, '/dav/': api },
+    proxy: { '/api': api, '^/dav(/|$|\\?)': api },
   },
 })
