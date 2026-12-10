@@ -229,8 +229,9 @@ Groups:
   torrent (1–10000), unfinished torrents per user and on the server (0 = unlimited), stall, metadata and choice timeouts
   in minutes, largest `.torrent` file (KiB, ≤ 16384). Meaning in `tcloud-backend/docs/flows/torrents.md`.
 - **Archives**: format, priority. **Telegram**: `telegram.chat_folder` puts storage channels into a "TCloud" chat folder
-  (turning it off deletes the folder, the channels stay). **Network drives** (root only): `webdav.max_uploads`, WebDAV
-  upload bodies one user may stream at once (1–64, default 4; more get `503 dav_busy`). **Extras** (`fx_*`), **Webhooks**.
+  (turning it off deletes the folder, the channels stay). **Network drives** (root only): the switch `webdav.enabled` on top
+  (off turns drives off for everyone, invalidates `['account']`; passwords are kept) and, only while it is on,
+  `webdav.max_uploads`, WebDAV upload bodies one user may stream at once (1–64, default 4; more get `503 dav_busy`). **Extras** (`fx_*`), **Webhooks**.
 - **Interface**: theme, language, start page, folder view, files per page, task filter, animations, delete
   confirmation.
 - **Trash**: `trash.enabled` (default on) and `trash.retention_days` (1/7/30/90, default 30). The hint says the
@@ -347,7 +348,11 @@ user can see as a WebDAV drive (`GET /api/webdav/drives`, backend `docs/flows/we
   `POST …/password`, the new one replaces the one in state.
 
 Errors go through `showError` (`503 encryption_unavailable` when the server has no encryption key, `403` for a storage
-no longer visible, `429` the shared toast). Below the list «How to connect» (`DriveHowTo`): macOS Finder (Cmd+K, full
+no longer visible, `429` the shared toast, `404 webdav_disabled` once root turned drives off).
+
+Root's switch `webdav.enabled` (`GET /api/account` → `webdav_enabled: false`) hides the sidebar item, the Ctrl+K entry
+and the «Network drive» button on storage cards for everyone; `/drives` itself then shows only the title and «Network
+drives are turned off by the administrator» and never asks for the drive list (the query waits for `['account']`). Below the list «How to connect» (`DriveHowTo`): macOS Finder (Cmd+K, full
 URL), Windows (rclone/WinSCP/Cyberduck recommended; the built-in client needs HTTPS and refuses files over ~50 MB by
 default), Linux (davfs2, rclone) and tips (work on documents locally and copy finished files; deletions go to the trash
 if it is enabled; always the full drive URL, not the site root). The storage-card dialog links to this page instead.

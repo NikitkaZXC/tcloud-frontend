@@ -289,6 +289,7 @@ export interface Account {
   channels_limit: number | null
   previews_enabled: boolean
   antivirus_enabled: boolean
+  webdav_enabled: boolean
 }
 
 export interface WebhookSecret {

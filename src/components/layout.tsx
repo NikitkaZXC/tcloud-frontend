@@ -32,7 +32,7 @@ import { UploadsButton, UploadsDialog } from '@/components/uploads'
 import { Button } from '@/components/ui/button'
 import { useAction } from '@/hooks/use-action'
 import { isAdmin, logout, useMe, useSignedOut } from '@/hooks/use-me'
-import { useStorageActivity, useStorageIo, useStorages } from '@/hooks/use-storages'
+import { useAccount, useStorageActivity, useStorageIo, useStorages } from '@/hooks/use-storages'
 import { ApiError, errorMessage, showError } from '@/lib/api'
 import { openPalette } from '@/lib/commands'
 import { INVITATIONS_KEY, INVITATIONS_POLL_MS, myInvitations } from '@/lib/invitations'
@@ -191,6 +191,7 @@ function Sidebar({
   const list = useRef<HTMLDivElement>(null)
   const pill = useRef<HTMLDivElement>(null)
   const storages = useStorages()
+  const drives = useAccount().data?.webdav_enabled !== false
   const trash = useQuery({ queryKey: TRASH_COUNT_KEY, queryFn: () => fetchTrash('', 0, 1) })
   const invitations = useQuery({ queryKey: INVITATIONS_KEY, queryFn: myInvitations, enabled: me.role === 'user', refetchInterval: INVITATIONS_POLL_MS })
   const admin = [
@@ -268,7 +269,7 @@ function Sidebar({
           {!collapsed && <StorageLinks onNavigate={onNavigate} />}
           <Item to="/trash" label={t('nav.trash')} icon={Trash2Icon} collapsed={collapsed} onNavigate={onNavigate} badge={trash.data?.total} badgeLabel={t('trash.total', { n: trash.data?.total ?? 0 })} />
           <Item to="/tasks" label={t('nav.tasks')} icon={ListChecksIcon} collapsed={collapsed} onNavigate={onNavigate} />
-          <Item to="/drives" label={t('nav.drives')} icon={NetworkIcon} collapsed={collapsed} onNavigate={onNavigate} />
+          {drives && <Item to="/drives" label={t('nav.drives')} icon={NetworkIcon} collapsed={collapsed} onNavigate={onNavigate} />}
           {me.role === 'user' && <Item to="/invitations" label={t('nav.invitations')} icon={MailIcon} collapsed={collapsed} onNavigate={onNavigate} badge={invitations.data?.length} badgeLabel={t('invitations.count', { n: invitations.data?.length ?? 0 })} />}
           <Item to="/settings" label={t('nav.settings')} icon={SettingsIcon} collapsed={collapsed} onNavigate={onNavigate} />
           {admin.length > 0 && (

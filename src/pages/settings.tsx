@@ -484,14 +484,22 @@ export function SettingsPage() {
       {me?.role === 'root' && (
         <Section label={t('settings.webdav')}>
           <div className="grid">
-            <NumberSetting
-              label={t('settings.davUploads')}
-              hint={t('settings.davUploadsHint')}
-              value={settings.webdav.max_uploads}
-              min={1}
-              max={64}
-              onSave={(max_uploads) => updateSettings({ webdav: { max_uploads } })}
+            <Toggle
+              label={t('settings.davEnabled')}
+              hint={t('settings.davEnabledHint')}
+              checked={settings.webdav.enabled}
+              onChange={(enabled) => updateSettings({ webdav: { enabled } }).then(() => queryClient.invalidateQueries({ queryKey: ['account'] }), (error) => toast.error(settingsError(error)))}
             />
+            {settings.webdav.enabled && (
+              <NumberSetting
+                label={t('settings.davUploads')}
+                hint={t('settings.davUploadsHint')}
+                value={settings.webdav.max_uploads}
+                min={1}
+                max={64}
+                onSave={(max_uploads) => updateSettings({ webdav: { max_uploads } })}
+              />
+            )}
           </div>
         </Section>
       )}

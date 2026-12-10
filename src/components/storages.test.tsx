@@ -115,8 +115,8 @@ describe('StorageList actions', () => {
   const own = { ...storage, id: 'own', name: 'Mine', owner_id: 'me' } as Storage
   const other = { ...storage, id: 'other', name: 'Theirs', owner_id: 'u9' } as Storage
 
-  function setup(role: string) {
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => (url === '/api/storages' ? json(200, [own, other]) : url === '/api/webdav/drives' ? json(200, [{ storage_id: 'other', title: 'Theirs', name: 'theirs', url: '/dav/theirs/', login: 'me', has_password: false }]) : url === '/api/account' ? json(200, { telegram_connected: false }) : json(200, []))))
+  function setup(role: string, account: object = { telegram_connected: false }) {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (url === '/api/storages' ? json(200, [own, other]) : url === '/api/webdav/drives' ? json(200, [{ storage_id: 'other', title: 'Theirs', name: 'theirs', url: '/dav/theirs/', login: 'me', has_password: false }]) : url === '/api/account' ? json(200, account) : json(200, []))))
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
     client.setQueryData(['me'], { id: 'me', role, grants: [], settings: {} } as unknown as Me)
     renderApp(<StorageList />, { client })
@@ -130,6 +130,13 @@ describe('StorageList actions', () => {
     expect(screen.getByRole('button', { name: /Создать/ })).toBeTruthy()
     expect(within(card('Mine')).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Сетевой диск', 'Доступ', 'Поделиться', 'Изменить', 'Удалить'])
     expect(within(card('Theirs')).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Сетевой диск'])
+  })
+
+  it('hides the network drive button when root switched drives off', async () => {
+    setup('user', { telegram_connected: false, webdav_enabled: false })
+    await screen.findByRole('link', { name: 'Mine' })
+    await waitFor(() => expect(within(card('Mine')).queryByRole('button', { name: 'Сетевой диск' })).toBeNull())
+    expect(within(card('Theirs')).queryAllByRole('button')).toHaveLength(0)
   })
 
   it('shows manage actions on every storage to an admin', async () => {

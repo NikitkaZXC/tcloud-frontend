@@ -4,7 +4,7 @@ import { type KeyboardEvent, useEffect, useId, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { isAdmin, useMe } from '@/hooks/use-me'
-import { useStorages } from '@/hooks/use-storages'
+import { useAccount, useStorages } from '@/hooks/use-storages'
 import { type Command, filterCommands, focusSearch, type FolderAction, OPEN_PALETTE, runFolderAction } from '@/lib/commands'
 import { foundLocation, storageName } from '@/lib/names'
 import { api } from '@/lib/api'
@@ -30,6 +30,7 @@ export function CommandPalette() {
   const queryClient = useQueryClient()
   const { data: me } = useMe()
   const storages = useStorages()
+  const drives = useAccount().data?.webdav_enabled !== false
   const listId = useId()
   const [opened, setOpened] = useState<FoundFile | null>(null)
   const term = useDebounced(query.trim())
@@ -87,7 +88,7 @@ export function CommandPalette() {
     fixed('p:dashboard', 'palette.pages', 'nav.dashboard', go('/dashboard')),
     fixed('p:files', 'palette.pages', 'nav.storages', go('/files')),
     fixed('p:tasks', 'palette.pages', 'nav.tasks', go('/tasks')),
-    fixed('p:drives', 'palette.pages', 'nav.drives', go('/drives')),
+    ...(drives ? [fixed('p:drives', 'palette.pages', 'nav.drives', go('/drives'))] : []),
     fixed('p:trash', 'palette.pages', 'nav.trash', go('/trash')),
     fixed('p:account', 'palette.pages', 'nav.account', go('/account')),
     fixed('p:settings', 'palette.pages', 'nav.settings', go('/settings')),
