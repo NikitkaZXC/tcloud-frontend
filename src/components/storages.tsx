@@ -107,7 +107,7 @@ export function StorageList() {
                 io={io[storage.id]}
                 actions={
                   <div className="-mt-1 -mr-2 flex items-center">
-                    <StorageDrive storage={storage} />
+                    {account.data?.webdav_enabled !== false && <StorageDrive storage={storage} />}
                     {manages(storage) && (
                       <>
                         <StorageAccess storage={storage} />

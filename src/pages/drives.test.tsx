@@ -13,9 +13,10 @@ afterEach(() => {
 
 const drive = { storage_id: 's1', title: 'Docs', name: 'docs', url: '/dav/docs/', login: 'ann', has_password: true }
 
-function stub() {
+function stub(account: object = { webdav_enabled: true }) {
   let password = 'first-secret'
   const fetch = vi.fn(async (url: string, init: RequestInit) => {
+    if (url === '/api/account') return json(200, account)
     if (url === '/api/webdav/drives') return json(200, [drive])
     if (url === '/api/webdav/drives/s1/password') {
       if (init.method === 'POST') password = 'second-secret'
@@ -58,5 +59,13 @@ describe('DrivesPage', () => {
     await user.click(within(card).getByRole('button', { name: /Показать/ }))
     expect(await within(card).findByText('second-secret')).toBeTruthy()
     expect(calls(fetch)).toEqual(['POST'])
+  })
+
+  it('shows only the switched-off state and asks for no drives when root turned them off', async () => {
+    const fetch = stub({ webdav_enabled: false })
+    renderApp(<DrivesPage />)
+    expect(await screen.findByText('Сетевые диски выключены администратором')).toBeTruthy()
+    expect(screen.queryByText('Как подключить')).toBeNull()
+    expect(fetch.mock.calls.map(([url]) => url)).not.toContain('/api/webdav/drives')
   })
 })

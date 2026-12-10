@@ -1,12 +1,23 @@
 import { useQuery } from '@tanstack/react-query'
 import { DriveHowTo, DriveInfo } from '@/components/drives'
 import { PageTitle, Section } from '@/components/fx'
+import { useAccount } from '@/hooks/use-storages'
 import { errorMessage } from '@/lib/api'
 import { t } from '@/lib/i18n'
 import { DRIVES_KEY, listDrives } from '@/lib/webdav'
 
 export function DrivesPage() {
-  const drives = useQuery({ queryKey: DRIVES_KEY, queryFn: listDrives })
+  const account = useAccount()
+  const enabled = account.data?.webdav_enabled !== false
+  const drives = useQuery({ queryKey: DRIVES_KEY, queryFn: listDrives, enabled: enabled && !account.isPending })
+  if (!enabled) {
+    return (
+      <div className="grid gap-3">
+        <PageTitle text={t('nav.drives')} eyebrow={t('drives.eyebrow')} />
+        <p className="text-muted-foreground">{t('drives.disabled')}</p>
+      </div>
+    )
+  }
   return (
     <div className="grid">
       <div className="grid gap-3 pb-6">
