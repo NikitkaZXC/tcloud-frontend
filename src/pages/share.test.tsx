@@ -144,4 +144,46 @@ describe('SharePage', () => {
     await userEvent.setup().click(await screen.findByRole('button', { name: /Скачать папку/ }))
     expect((await screen.findByRole('alert')).textContent).toMatch(/^Файл больше лимита сервера/)
   })
+
+  it('archives the selection with link-relative folders and file ids, then clears it', async () => {
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const more = { ...page, direct_files: 2, items: [...page.items, { ...page.items[1], id: 'f2', name: 'b.jpg' }] }
+    const task = { id: 't2', status: 'done', stage: 'done', progress: 100, queue_position: null, error: null, archive: { name: 'shared.zip', format: 'zip', files: 2, size: 6, expires_at: null }, created_at: '', updated_at: '' }
+    const fetch = vi.fn(async (url: string, _init?: RequestInit) => {
+      if (url.endsWith('/archives')) return json(202, { ...task, status: 'queued', archive: null })
+      if (url.endsWith('/archives/t2')) return json(200, task)
+      if (url.endsWith('/download')) return new Response('x', { status: 206 })
+      return json(200, url.includes('/items') ? more : info)
+    })
+    vi.stubGlobal('fetch', fetch)
+    open()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('checkbox', { name: 'Выбрать «Day 1»' }))
+    await user.keyboard('{Shift>}')
+    await user.click(screen.getByRole('checkbox', { name: 'Выбрать «b.jpg»' }))
+    await user.keyboard('{/Shift}')
+    expect(screen.getByText('Выбрано 3 из 3')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: /Скачать выбранное/ }))
+    const post = fetch.mock.calls.find(([url]) => url.endsWith('/archives'))!
+    expect(JSON.parse(post[1]!.body as string)).toEqual({ folders: ['Day 1'], files: ['f1', 'f2'], format: 'zip' })
+    expect(await screen.findByRole('link', { name: 'Архив готов: shared.zip' })).toBeTruthy()
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(1))
+    expect(screen.queryByRole('button', { name: /Скачать выбранное/ })).toBeNull()
+    click.mockRestore()
+  })
+
+  it('downloads a single selected file directly and drops the selection on navigation', async () => {
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const fetch = vi.fn(async (url: string) => (url.includes('/download') ? new Response('x', { status: 206 }) : json(200, url.includes('/items') ? page : info)))
+    vi.stubGlobal('fetch', fetch)
+    open()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('checkbox', { name: 'Выбрать «<b>a</b>.jpg»' }))
+    await user.click(screen.getByRole('button', { name: /Скачать выбранное/ }))
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(1))
+    expect(fetch.mock.calls.some(([url]) => url.endsWith('/archives'))).toBe(false)
+    await user.click(screen.getByRole('link', { name: 'Day 1' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Скачать выбранное/ })).toBeNull())
+    click.mockRestore()
+  })
 })

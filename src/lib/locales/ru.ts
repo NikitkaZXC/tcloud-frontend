@@ -823,6 +823,7 @@ export const ru = {
   'public.uploadTitle': 'Загрузка файлов',
   'public.view': 'Смотреть',
   'public.preview': 'Просмотр «{name}»',
+  'public.downloadSelected': 'Скачать выбранное',
   'public.archiveBusy': 'Архив по этой ссылке уже собирается — подождите и попробуйте снова',
   'public.archiveNoSpace': 'На сервере сейчас нет места для архива — попробуйте позже',
   'public.archiveCancelled': 'Сборка архива отменена',

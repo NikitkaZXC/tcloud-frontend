@@ -382,7 +382,13 @@ and every call uses `request(..., {retry: false})` so a visitor's own session is
   (`insufficient_storage`, `temp_quota_exceeded` = the creator's quota) → «no room right now»; the rest through
   `archiveError` (`too_many_items`, `too_large`, `*_not_found`) or `error.<code>` (`share_forbidden`,
   `archive_expired`, `archive_not_ready`); a `failed` task shows its `error`, `cancelled` (link revoked or expired) a
-  line of its own. The page has no selection, so there is no archive of a selection.
+  line of its own.
+- Selection (View links on folders/storages): a checkbox per row (`d:<relative path>` / `f:<file id>` keys, Shift-click
+  ranges via `selectRange`) and «Select all» over the loaded items with «Selected N of M». «Download selected» sends
+  the same `POST …/archives` with `{folders, files, format: "zip"}` (split by `selectionPayload`, `priority` dropped) and
+  uses the same progress/download flow, clearing the selection once the archive is accepted; exactly one selected file
+  downloads directly (`publicDownload`), no archive. The selection is stored with its `path`, so opening another
+  folder drops it.
 - Upload (View + upload: into the current folder; Upload only: drop zone and nothing else, with an antivirus note):
   drop zone + file picker, one raw `POST …/uploads?name=&path=` at a time over XHR (`publicUpload`, progress, no
   refresh on 401). Before sending, `uploadProblem` checks each file against `max_file_size` and `upload_bytes_left`

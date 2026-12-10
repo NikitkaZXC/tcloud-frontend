@@ -823,6 +823,7 @@ export const en: Record<Key, Entry> = {
   'public.uploadTitle': 'Upload files',
   'public.view': 'Preview',
   'public.preview': 'Preview “{name}”',
+  'public.downloadSelected': 'Download selected',
   'public.archiveBusy': 'An archive of this link is already being built — wait and try again',
   'public.archiveNoSpace': 'The server has no room for the archive right now — try later',
   'public.archiveCancelled': 'The archive build was cancelled',

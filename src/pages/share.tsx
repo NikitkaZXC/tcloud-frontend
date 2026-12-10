@@ -8,11 +8,13 @@ import { Logo, PageTitle } from '@/components/fx'
 import { Thumb } from '@/components/thumb'
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { Progress } from '@/components/ui/progress'
 import { ApiError, errorMessage, errorText, retryAfter } from '@/lib/api'
-import { DEFAULT_SORT, listingParams } from '@/lib/files'
+import { selectionPayload } from '@/lib/archive'
+import { DEFAULT_SORT, listingParams, selectRange } from '@/lib/files'
 import { filesCount, formatBytes, formatDate, formatDuration } from '@/lib/format'
 import { useCountdown } from '@/hooks/use-countdown'
 import { getLang, t } from '@/lib/i18n'
@@ -198,6 +200,25 @@ function Browser({ token, name, upload }: { token: string; name: string; upload:
   const head = pages[0]
   const total = (head?.total_folders ?? 0) + (head?.direct_files ?? 0)
   const segments = path ? path.split('/') : []
+  const [selection, setSelection] = useState({ path, keys: new Set<string>() })
+  const selected = selection.path === path ? selection.keys : new Set<string>()
+  const select = (keys: Set<string>) => setSelection({ path, keys })
+  const anchor = useRef<string | null>(null)
+  const keyOf = (item: (typeof entries)[number]) => (item.type === 'folder' ? `d:${item.path}` : `f:${item.id}`)
+  const order = entries.map(keyOf)
+  const picked = order.filter((key) => selected.has(key))
+  const single = picked.length === 1 ? entries.find((item) => item.type === 'file' && keyOf(item) === picked[0]) : undefined
+  const check = (item: (typeof entries)[number]) => (
+    <Checkbox
+      checked={selected.has(keyOf(item))}
+      aria-label={t('folder.selectName', { name: item.name })}
+      onClick={(event) => {
+        event.preventDefault()
+        select(selectRange(order, selected, anchor.current, keyOf(item), event.shiftKey))
+        anchor.current = keyOf(item)
+      }}
+    />
+  )
 
   return (
     <div className="grid gap-4">
@@ -233,16 +254,27 @@ function Browser({ token, name, upload }: { token: string; name: string; upload:
           {formatBytes(head.size)} · {filesCount(head.total_files)}
         </p>
       )}
-      <FolderArchive token={token} path={path} />
+      <FolderArchive token={token} path={path} picked={picked} single={single?.type === 'file' ? single : null} onStarted={() => select(new Set())} />
       {upload && <Drop token={token} info={upload} path={path} />}
       {items.isPending && <p className="text-sm text-muted-foreground">{t('common.loading')}</p>}
       {items.error && <p className="text-destructive">{errorMessage(items.error)}</p>}
       {head && entries.length === 0 && <p className="text-sm text-muted-foreground">{t('public.empty')}</p>}
       {entries.length > 0 && (
+        <label className="flex items-center gap-3 px-3 text-xs tracking-[0.04em] text-muted-foreground uppercase tabular-nums">
+          <Checkbox
+            checked={picked.length === order.length ? true : picked.length ? 'indeterminate' : false}
+            onCheckedChange={(value) => select(value === true ? new Set(order) : new Set())}
+            aria-label={t('folder.selectAll')}
+          />
+          {picked.length ? t('folder.selectedOf', { n: picked.length, total }) : t('folder.selectAll')}
+        </label>
+      )}
+      {entries.length > 0 && (
         <ul aria-label={name} className="fx-panel grid divide-y">
           {entries.map((item) =>
             item.type === 'folder' ? (
               <li key={`d${item.id}`} className="flex items-center gap-3 px-3 py-2">
+                {check(item)}
                 <FolderIcon className="size-4 shrink-0 text-primary" aria-hidden />
                 <Link to={at(item.path)} className="min-w-0 flex-1 truncate hover:underline">
                   {item.name}
@@ -253,6 +285,7 @@ function Browser({ token, name, upload }: { token: string; name: string; upload:
               </li>
             ) : (
               <li key={`f${item.id}`} className="flex items-center gap-3 px-3 py-2">
+                {check(item)}
                 <span className="fx-mini flex size-8 shrink-0 items-center justify-center overflow-hidden">
                   <Thumb file={item} src={publicThumbUrl(token, item)} retries={PUBLIC_THUMB_RETRIES} iconClassName="size-4" />
                 </span>
@@ -275,18 +308,21 @@ function Browser({ token, name, upload }: { token: string; name: string; upload:
 const ARCHIVE_POLL_MS = 1500
 const FINISHED = new Set(['done', 'failed', 'cancelled'])
 
-function FolderArchive({ token, path }: { token: string; path: string }) {
+function FolderArchive({ token, path, picked, single, onStarted }: { token: string; path: string; picked: string[]; single: PublicFile | null; onStarted: () => void }) {
   const [id, setId] = useState<string | null>(null)
   const [until, setUntil] = useState<number | null>(null)
   const wait = useCountdown(until)
   const fetched = useRef<string | null>(null)
   const start = useMutation({
-    mutationFn: () => startPublicArchive(token, { folders: [path], format: 'zip' }),
+    mutationFn: ({ folders, files }: { folders: string[]; files?: string[] }) => startPublicArchive(token, { folders, files, format: 'zip' }),
     onMutate: () => {
       setUntil(null)
       setId(null)
     },
-    onSuccess: (task) => setId(task.id),
+    onSuccess: (task, body) => {
+      setId(task.id)
+      if (body.files) onStarted()
+    },
     onError: (error) => {
       const retry = retryAfter(error)
       if (retry) setUntil(Date.now() + retry * 1000)
@@ -323,9 +359,20 @@ function FolderArchive({ token, path }: { token: string; path: string }) {
   return (
     <section aria-label={t('folder.downloadFolder')} className="grid gap-2">
       <div className="flex flex-wrap items-center gap-3">
-        <Button variant="outline" disabled={busy || wait > 0} onClick={() => start.mutate()}>
+        <Button variant="outline" disabled={busy || wait > 0} onClick={() => start.mutate({ folders: [path] })}>
           <ArchiveIcon /> {wait > 0 ? t('login.wait', { time: formatDuration(wait) }) : t('folder.downloadFolder')}
         </Button>
+        {single ? (
+          <Button variant="outline" onClick={() => publicDownload(token, single).catch((error) => toast.error(errorMessage(error)))}>
+            <DownloadIcon /> {t('public.downloadSelected')}
+          </Button>
+        ) : (
+          picked.length > 0 && (
+            <Button variant="outline" disabled={busy || wait > 0} onClick={() => start.mutate(selectionPayload(picked, 'zip', 'normal'))}>
+              <ArchiveIcon /> {t('public.downloadSelected')}
+            </Button>
+          )
+        )}
         <span aria-live="polite" className="text-xs text-muted-foreground tabular-nums">
           {progress && `${progress}${task?.status === 'running' && task.progress != null ? ` · ${Math.round(task.progress)}%` : ''}`}
           {url && task?.archive && (
