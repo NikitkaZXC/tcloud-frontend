@@ -18,11 +18,17 @@ works, with Mermaid diagrams checked against the code.
 `.env` (see `.env.example`, all optional): `FRONTEND_VERSION`, `BACKEND_NETWORK` (default `tcloud_default`, the
 default network of the backend compose project `tcloud`), `API_UPSTREAM` (default `http://app:8000`).
 
-- nginx listens on port 80 inside the container; no host port is published.
+- nginx (`nginxinc/nginx-unprivileged`, the official NGINX image built to run as uid 101) listens on port 8080 inside
+  the container; no host port is published. The compose adds `read_only: true` with tmpfs for `/tmp` (pid, temp files)
+  and `/etc/nginx/conf.d` (the rendered template), `cap_drop: [ALL]` and `no-new-privileges`: the master process is not
+  root, so it needs no capabilities.
+- Base images in the `Dockerfile` are pinned by digest (`name:tag@sha256:…`); Dependabot (`.github/dependabot.yml`,
+  ecosystem `docker`, monthly, one grouped PR) moves tag and digest together.
 - Networks: the external backend network (reaches the API as `app`, so `tcloud-backend` must be up first) and
   `tcloud-edge` (subnet `172.31.250.0/24`), created by this compose; `tcloud-nginx` joins it as external and proxies
-  to `http://tcloud-frontend:80`.
-- `restart: unless-stopped`, json-file logs (10 MB × 3), healthcheck `wget` of `/`.
+  to `http://tcloud-frontend:8080`. The port changed from 80 with the unprivileged image: deploy this repo and
+  `tcloud-nginx` together (backend `docs/deployment.md`, "Upgrading an existing server to the hardened compose").
+- `restart: unless-stopped`, json-file logs (10 MB × 3), healthcheck `wget` of `http://127.0.0.1:8080/`.
 - `Makefile` (`make help`): `up` (`pull` + `up -d`), `update` (same; recreates the container when the image changed), `down`,
   `logs`, `build-local` (builds the `Dockerfile` as tag `local` and runs it with `FRONTEND_VERSION=local`).
 - The GHCR package must be public, or the server needs `docker login ghcr.io`.

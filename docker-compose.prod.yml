@@ -7,8 +7,12 @@ services:
     environment:
       API_UPSTREAM: ${API_UPSTREAM:-http://app:8000}
     networks: [backend, edge]
+    read_only: true
+    tmpfs: ["/tmp:uid=101", "/etc/nginx/conf.d:uid=101"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     healthcheck:
-      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1/"]
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/"]
       interval: 30s
       timeout: 5s
       retries: 3
