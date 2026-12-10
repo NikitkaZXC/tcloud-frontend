@@ -3,6 +3,7 @@ import {
   ArchiveIcon,
   ArrowDownWideNarrowIcon,
   ArrowUpNarrowWideIcon,
+  ChevronDownIcon,
   CopyIcon,
   DownloadIcon,
   FolderIcon,
@@ -212,6 +213,32 @@ function Crumbs({ path, name }: { path: string; name: string }) {
         ))}
       </BreadcrumbList>
     </Breadcrumb>
+  )
+}
+
+export function UploadMenu({ onFiles, onFolder, onLink, onTorrent }: { onFiles: () => void; onFolder: () => void; onLink: () => void; onTorrent: () => void }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button>
+          <UploadIcon /> {t('folder.upload')} <ChevronDownIcon aria-hidden />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="min-w-48">
+        <DropdownMenuItem onSelect={onFiles}>
+          <UploadIcon /> {t('folder.menuFiles')}
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={onFolder}>
+          <FolderUpIcon /> {t('folder.menuFolder')}
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={onLink}>
+          <LinkIcon /> {t('folder.menuLink')}
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={onTorrent}>
+          <MagnetIcon /> {t('folder.menuTorrent')}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 
@@ -696,12 +723,7 @@ export function FolderView({ path }: { path: string }) {
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <Button onClick={() => input.current?.click()}>
-          <UploadIcon /> {t('folder.upload')}
-        </Button>
-        <Button variant="outline" onClick={() => dirInput.current?.click()}>
-          <FolderUpIcon /> <span className="max-sm:sr-only">{t('folder.uploadFolder')}</span>
-        </Button>
+        <UploadMenu onFiles={() => input.current?.click()} onFolder={() => dirInput.current?.click()} onLink={() => setUrlOpen(true)} onTorrent={() => setTorrentOpen(true)} />
         <input
           ref={input}
           type="file"
@@ -723,12 +745,6 @@ export function FolderView({ path }: { path: string }) {
             e.target.value = ''
           }}
         />
-        <Button variant="outline" onClick={() => setUrlOpen(true)}>
-          <LinkIcon /> <span className="max-sm:sr-only">{t('folder.byLink')}</span>
-        </Button>
-        <Button variant="outline" onClick={() => setTorrentOpen(true)}>
-          <MagnetIcon /> <span className="max-sm:sr-only">{t('folder.torrent')}</span>
-        </Button>
         {manages && (
           <>
             <Button variant="outline" onClick={() => setSharing({ target: { path }, name: here })}>
