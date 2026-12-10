@@ -275,7 +275,7 @@ export function activityGrid(items: ActivityDay[], until: string, days = 365): A
   return weeks
 }
 
-export const DASHBOARD_BLOCKS = ['summary', 'previews', 'channels', 'storages', 'tasks', 'activity_map', 'system', 'users'] as const
+export const DASHBOARD_BLOCKS = ['summary', 'previews', 'channels', 'storages', 'tasks', 'activity_map', 'system', 'telegram', 'users'] as const
 export type DashboardBlock = (typeof DASHBOARD_BLOCKS)[number]
 
 export function blockOrder(stored: readonly unknown[] | undefined): DashboardBlock[] {

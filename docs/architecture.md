@@ -194,9 +194,11 @@ shared toast. Sending a file (XHR in `lib/upload.ts`) shows the same toast, and 
 budget (`TELEGRAM_WRITE_USER`: storage edits/photo/delete, file and folder deletes answer a plain `429 rate_limited`).
 
 Quotas are not rate limits: `429 send_quota_exceeded` (`retry_after`, `limit`, `window`; the Telegram send quota) and
-`429 too_many_upload_sessions` (`limit`) are not counted by `retryAfter` (`QUOTA_CODES`): no shared toast and no
+`429 too_many_upload_sessions` (`limit`), `429 daily_upload_limit` (`retry_after`, `limit`, `used` in bytes; the
+per-user daily upload volume of the Telegram guard: «Daily upload limit reached: used of limit, again in …») and
+`429 telegram_limit` (`retry_after`, `limit`; the account-wide daily channel budget) are not counted by `retryAfter` (`QUOTA_CODES`): no shared toast and no
 retries, the error is shown by the usual `showError`/`useAction` with its own phrase. `errorParams` fills `limit` (as a
-number for `send_quota_exceeded`/`too_many_upload_sessions`/`too_many_items`, otherwise as a size), `used` (a size),
+number for `send_quota_exceeded`/`too_many_upload_sessions`/`too_many_items`/`telegram_limit`, otherwise as a size), `used` (a size),
 `window` and `retry` (`formatSpan`: in words, at most two units, such as "1 d", "1 min 30 s") into the phrases; the
 same goes for `507 temp_quota_exceeded` (`limit`, `used`). A `413` without a JSON body (nginx cuts `/api/` at 1 MiB) is
 read as `body_too_large`, like the API's answer to a body over `APP_MAX_BODY_SIZE`.

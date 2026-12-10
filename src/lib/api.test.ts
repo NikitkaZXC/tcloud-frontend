@@ -80,6 +80,12 @@ describe('quota errors', () => {
     expect(errorMessage(new ApiError(429, { code: 'too_many_upload_sessions', message: 'x', limit: 10 }))).toBe('Слишком много незаконченных загрузок (не больше 10) — завершите или отмените часть')
     expect(errorMessage(new ApiError(507, { code: 'temp_quota_exceeded', message: 'x', limit: 1024 ** 3, used: 512 * 1024 ** 2 }))).toBe('Ваше место для временных файлов занято: 512,0 MB из 1,0 GB — дождитесь окончания загрузок и архивов')
     expect(errorMessage(new ApiError(413, { code: 'body_too_large', message: 'x', limit: 1048576 }))).toBe('Запрос слишком большой для сервера')
+    const daily = new ApiError(429, { code: 'daily_upload_limit', message: 'x', retry_after: 3700, limit: 50 * 1024 ** 3, used: 49 * 1024 ** 3 })
+    expect(errorMessage(daily)).toBe('Дневной лимит загрузок исчерпан: 49,0 GB из 50,0 GB, снова через 1 ч 1 мин')
+    expect(retryAfter(daily)).toBeNull()
+    const create = new ApiError(429, { code: 'telegram_limit', message: 'x', retry_after: 60, limit: 10 })
+    expect(errorMessage(create)).toBe('Telegram-лимит на сегодня исчерпан (10) — снова через 1 мин')
+    expect(retryAfter(create)).toBeNull()
   })
 
   it('shows quota 429s as their own error, not the shared rate limit toast', async () => {
