@@ -3,6 +3,7 @@ import { CopyIcon, RotateCcwIcon } from 'lucide-react'
 import { type FormEvent, type ReactNode, useId, useState } from 'react'
 import { toast } from 'sonner'
 import { Confirm } from '@/components/confirm'
+import { GuardSettings } from '@/components/guard'
 import { PageTitle, PixelToggle, Section } from '@/components/fx'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -429,6 +430,12 @@ export function SettingsPage() {
           />
         </div>
       </Section>
+
+      {me?.role === 'root' && (
+        <Section label={t('guard.settings')}>
+          <GuardSettings />
+        </Section>
+      )}
 
       <Section label={t('settings.extras')}>
         <div className="grid">

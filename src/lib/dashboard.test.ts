@@ -168,13 +168,13 @@ describe('dashboard', () => {
   it('orders dashboard blocks: stored first, then missing ones by default, unknown and duplicates dropped', () => {
     expect(blockOrder(undefined)).toEqual([...DASHBOARD_BLOCKS])
     expect(blockOrder([])).toEqual([...DASHBOARD_BLOCKS])
-    expect(blockOrder(['system', 'nope', 'summary', 'system', 3])).toEqual(['system', 'summary', 'previews', 'channels', 'storages', 'tasks', 'activity_map', 'users'])
+    expect(blockOrder(['system', 'nope', 'summary', 'system', 3])).toEqual(['system', 'summary', 'previews', 'channels', 'storages', 'tasks', 'activity_map', 'telegram', 'users'])
   })
 
   it('keeps known unique hidden blocks and hides them from the order', () => {
     expect(hiddenBlocks(undefined)).toEqual([])
     expect(hiddenBlocks(['users', 'nope', 'users', 2])).toEqual(['users'])
-    expect(visibleBlocks(blockOrder(['system']), ['users', 'summary'])).toEqual(['system', 'previews', 'channels', 'storages', 'tasks', 'activity_map'])
+    expect(visibleBlocks(blockOrder(['system']), ['users', 'summary'])).toEqual(['system', 'previews', 'channels', 'storages', 'tasks', 'activity_map', 'telegram'])
   })
 
   it('migrates activity_map = false into hidden blocks only while dashboard_hidden is absent', () => {

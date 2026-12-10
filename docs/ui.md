@@ -211,6 +211,13 @@ Groups:
   files for everyone (`uploads.previews`), antivirus scanning for everyone (`uploads.antivirus`, off = every upload is
   accepted unscanned with the warning `scan_skipped`, the upload dialogs hide "Skip antivirus scan") and the maximum file size `uploads.max_file_size` in MiB with a "Save"
   button (0 or empty means no limit; larger files get `413 too_large` with the limit).
+- **Telegram guard** (root only, `GuardSettings` in `components/guard.tsx`): the account-wide limits of
+  `PATCH /api/telegram/guard/config` (messages/deletes/edits/reads per minute, new channels per day, download slots,
+  daily upload volume per user in GB, background slowdown, cool-down, account-wide pause, breaker thresholds), each with
+  its range as a hint (`GUARD_FIELDS`); one "Save" sends only changed fields (`configPatch`), out-of-range values are
+  `422 invalid_guard_config`. Below: key account-safety advice in RU/EN (real SIM, two-step verification, Premium,
+  stable sessions and IP, no other clients, no bulk deletes, @SpamBot) and a link to the backend
+  `docs/account-safety.md`.
 - **Archives**: format, priority. **Telegram**: `telegram.chat_folder` puts storage channels into a "TCloud" chat folder
   (turning it off deletes the folder, the channels stay). **Extras** (`fx_*`), **Webhooks**.
 - **Interface**: theme, language, start page, folder view, files per page, task filter, animations, delete
@@ -263,7 +270,18 @@ already returns.
   `details` (`latency_ms` → "3 ms", <1 → "<1 ms"; `last_seen_s` → "2 s ago"; local Telegram checks and no data → "ok").
   A failure is a blinking red lamp (no blinking without animations) and "✗ no signal 40 s" / "✗ failing". In a narrow
   container the metric goes under the name (container queries). The same rack is on `/telegram`.
+- **Telegram** (`telegram`): admin/root only, the account-wide Telegram guard (`GET /api/telegram/guard`, polled every
+  5 s, `lib/guard.ts`, `components/guard.tsx`). A ring per class (`guardRings`): send/delete/edit/read show `effective`
+  against `limit` per minute (half during slow mode; `read` with limit 0 is "∞, not limited"), channels `used` of the
+  daily limit, downloads `active` of the slots; the LED is red with a "paused 1 min 30 s" countdown while
+  `paused_until` is ahead, amber with "slow …" during `slow_until`. Breaker row: red LED + "tripped: reason" + since/until
+  or "normal"; root gets "Resume" (`Confirm`, `POST /api/telegram/guard/resume`; Telegram's own pauses stay). Last 10
+  FloodWaits: time, wait, class, background/request.
 - **Users** (`users`): admin/root only, `GET /api/users`.
+
+Above the blocks, admin/root see a red banner (`GuardBanner`, `role="alert"`, `guardAlert`) while the breaker is open
+(reason, until) or any class is paused (classes, longest countdown). It is shown even when the Telegram block is
+hidden; guard alerts appear nowhere else in the UI.
 
 A hidden block is not rendered, and its query is not sent.
 

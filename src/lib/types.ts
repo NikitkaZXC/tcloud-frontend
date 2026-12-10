@@ -440,3 +440,53 @@ export interface PublicListing {
   items: (PublicFolder | PublicFile)[]
   next_cursor: string | null
 }
+
+export type GuardClass = 'send' | 'delete' | 'edit' | 'read' | 'create' | 'download'
+
+export interface GuardAction {
+  limit: number | null
+  window: number | null
+  effective: number | null
+  used: number | null
+  active: number | null
+  paused_until: string | null
+  slow_until: string | null
+}
+
+export interface GuardBreaker {
+  open: boolean
+  reason: string | null
+  since: string | null
+  until: string | null
+}
+
+export interface GuardFlood {
+  at: string
+  seconds: number
+  action: string
+  background: boolean
+  paused: string[]
+}
+
+export interface GuardConfig {
+  send_per_minute: number
+  delete_per_minute: number
+  edit_per_minute: number
+  read_per_minute: number
+  create_per_day: number
+  downloads: number
+  background_slowdown: number
+  cooldown_seconds: number
+  account_wide_seconds: number
+  breaker_seconds: number
+  breaker_floods: number
+  breaker_cooldown_seconds: number
+  daily_upload_gb: number
+}
+
+export interface GuardStatus {
+  actions: Partial<Record<GuardClass, GuardAction>>
+  breaker: GuardBreaker
+  floods: GuardFlood[]
+  config: GuardConfig
+}

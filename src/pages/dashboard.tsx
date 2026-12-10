@@ -4,6 +4,7 @@ import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Link, useBlocker } from 'react-router'
 import { Confirm } from '@/components/confirm'
+import { GuardBanner, GuardSection } from '@/components/guard'
 import { HealthRack } from '@/components/health'
 import { ActivityMap } from '@/components/meters'
 import { StorageCard } from '@/components/storages'
@@ -255,6 +256,7 @@ const BLOCK_LABELS: Record<DashboardBlock, Key> = {
   tasks: 'dashboard.activity',
   activity_map: 'dashboard.map',
   system: 'dashboard.system',
+  telegram: 'dashboard.telegram',
   users: 'nav.users',
 }
 
@@ -314,6 +316,7 @@ export function DashboardPage() {
       </Section>
     ),
     system: <SystemSection />,
+    telegram: isAdmin(me) && <GuardSection root={me?.role === 'root'} />,
     users: isAdmin(me) && <UsersSection />,
   }
   const shown = (draft ? order : visibleBlocks(order, hidden)).filter((id) => blocks[id])
@@ -444,6 +447,7 @@ export function DashboardPage() {
       <p className="sr-only" aria-live="polite">
         {announce}
       </p>
+      <GuardBanner />
       {me?.role === 'root' && <Checklist />}
       {shown.map((id, i) =>
         draft ? (
