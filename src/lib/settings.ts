@@ -46,6 +46,7 @@ export interface Settings {
     page_size?: PageSize
   }
   telegram: { chat_folder: boolean }
+  webdav: { max_uploads: number }
 }
 
 export type SettingsPatch = { [G in keyof Settings]?: Partial<Settings[G]> }
@@ -68,6 +69,7 @@ export const DEFAULT_SETTINGS: Settings = {
     fx_easter_eggs: true,
   },
   telegram: { chat_folder: true },
+  webdav: { max_uploads: 4 },
 }
 
 export function mergeSettings(base: Settings, patch: SettingsPatch): Settings {
@@ -76,6 +78,7 @@ export function mergeSettings(base: Settings, patch: SettingsPatch): Settings {
     archives: { ...base.archives, ...patch.archives },
     interface: { ...base.interface, ...patch.interface },
     telegram: { ...base.telegram, ...patch.telegram },
+    webdav: { ...base.webdav, ...patch.webdav },
   }
 }
 

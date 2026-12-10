@@ -121,17 +121,17 @@ const priorities = (admin: boolean): [Settings['uploads']['priority'], string, b
 
 const MIB = 1024 * 1024
 
-function MaxFileSize({ value }: { value: number }) {
+function NumberSetting({ label, hint, value, min, max, scale = 1, onSave }: { label: string; hint: string; value: number; min: number; max?: number; scale?: number; onSave: (next: number) => Promise<unknown> }) {
   const [draft, setDraft] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const text = draft ?? (value ? String(Math.round(value / MIB)) : '')
-  const next = Math.max(0, Math.round(Number(text) || 0)) * MIB
+  const text = draft ?? (value ? String(Math.round(value / scale)) : '')
+  const next = Math.min(max ?? Infinity, Math.max(min, Math.round(Number(text) || 0))) * scale
 
   async function submit(event: FormEvent) {
     event.preventDefault()
     setBusy(true)
     try {
-      await updateSettings({ uploads: { max_file_size: next } })
+      await onSave(next)
       setDraft(null)
     } catch (e) {
       toast.error(settingsError(e))
@@ -141,15 +141,16 @@ function MaxFileSize({ value }: { value: number }) {
   }
 
   return (
-    <Row label={t('settings.maxFileSize')} hint={t('settings.maxFileSizeHint')}>
+    <Row label={label} hint={hint}>
       {(ids) => (
         <form onSubmit={submit} className="flex gap-2">
           <Input
             type="number"
-            min={0}
+            min={min}
+            max={max}
             step={1}
             inputMode="numeric"
-            placeholder="0"
+            placeholder={String(min)}
             value={text}
             onChange={(e) => setDraft(e.target.value)}
             aria-labelledby={ids.label}
@@ -337,7 +338,16 @@ export function SettingsPage() {
               onChange={(antivirus) => updateSettings({ uploads: { antivirus } }).then(() => queryClient.invalidateQueries({ queryKey: ['account'] }), (error) => toast.error(settingsError(error)))}
             />
           )}
-          {me?.role === 'root' && <MaxFileSize value={uploads.max_file_size} />}
+          {me?.role === 'root' && (
+            <NumberSetting
+              label={t('settings.maxFileSize')}
+              hint={t('settings.maxFileSizeHint')}
+              value={uploads.max_file_size}
+              min={0}
+              scale={MIB}
+              onSave={(max_file_size) => updateSettings({ uploads: { max_file_size } })}
+            />
+          )}
         </div>
       </Section>
 
@@ -429,6 +439,21 @@ export function SettingsPage() {
           />
         </div>
       </Section>
+
+      {me?.role === 'root' && (
+        <Section label={t('settings.webdav')}>
+          <div className="grid">
+            <NumberSetting
+              label={t('settings.davUploads')}
+              hint={t('settings.davUploadsHint')}
+              value={settings.webdav.max_uploads}
+              min={1}
+              max={64}
+              onSave={(max_uploads) => updateSettings({ webdav: { max_uploads } })}
+            />
+          </div>
+        </Section>
+      )}
 
       <Section label={t('settings.extras')}>
         <div className="grid">

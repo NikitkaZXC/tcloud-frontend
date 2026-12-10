@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { ChannelsRing, IoTag, PageTitle, Section, Stat, StorageIcon, UploadPulse, WRITTEN } from '@/components/fx'
 import { Confirm } from '@/components/confirm'
 import { AccessButton, AccessDialog, AccessMarks } from '@/components/access'
+import { StorageDrive } from '@/components/drives'
 import { ShareDialog } from '@/components/share-dialog'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -105,14 +106,17 @@ export function StorageList() {
                 activity={activity[storage.id]}
                 io={io[storage.id]}
                 actions={
-                  manages(storage) && (
-                    <div className="-mt-1 -mr-2 flex items-center">
-                      <StorageAccess storage={storage} />
-                      <ShareStorage storage={storage} />
-                      <StorageForm storage={storage} />
-                      <DeleteStorage storage={storage} />
-                    </div>
-                  )
+                  <div className="-mt-1 -mr-2 flex items-center">
+                    <StorageDrive storage={storage} />
+                    {manages(storage) && (
+                      <>
+                        <StorageAccess storage={storage} />
+                        <ShareStorage storage={storage} />
+                        <StorageForm storage={storage} />
+                        <DeleteStorage storage={storage} />
+                      </>
+                    )}
+                  </div>
                 }
               />
             </li>

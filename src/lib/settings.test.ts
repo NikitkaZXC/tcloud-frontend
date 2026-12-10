@@ -28,6 +28,7 @@ describe('settings', () => {
     expect(next.interface.theme).toBe('light')
     expect(next.archives).toEqual(DEFAULT_SETTINGS.archives)
     expect(next.telegram).toEqual({ chat_folder: true })
+    expect(next.webdav).toEqual({ max_uploads: 4 })
     expect(DEFAULT_SETTINGS.interface.theme).toBe('dark')
     expect(DEFAULT_SETTINGS.interface.fx_easter_eggs).toBe(true)
   })
