@@ -24,7 +24,6 @@ import type { PublicFile, PublicShare } from '@/lib/types'
 import { AuthError, AuthShell, PasswordInput } from '@/pages/login'
 
 const PAGE = 50
-const PUBLIC_THUMB_RETRIES = 3
 
 function download(token: string, file: PublicFile) {
   return (event: MouseEvent) => {
@@ -156,7 +155,7 @@ function FileCard({ token, file }: { token: string; file: PublicFile }) {
   return (
     <div className="fx-panel flex flex-wrap items-center gap-4 p-4">
       <span className="fx-thumb flex size-24 items-center justify-center overflow-hidden">
-        <Thumb file={file} src={publicThumbUrl(token, file)} retries={PUBLIC_THUMB_RETRIES} iconClassName="size-8" />
+        <Thumb file={file} src={publicThumbUrl(token, file)} iconClassName="size-8" />
       </span>
       <div className="grid min-w-0 flex-1 gap-1">
         <p className="truncate">{file.name}</p>
@@ -287,7 +286,7 @@ function Browser({ token, name, upload }: { token: string; name: string; upload:
               <li key={`f${item.id}`} className="flex items-center gap-3 px-3 py-2">
                 {check(item)}
                 <span className="fx-mini flex size-8 shrink-0 items-center justify-center overflow-hidden">
-                  <Thumb file={item} src={publicThumbUrl(token, item)} retries={PUBLIC_THUMB_RETRIES} iconClassName="size-4" />
+                  <Thumb file={item} src={publicThumbUrl(token, item)} iconClassName="size-4" />
                 </span>
                 <span className="min-w-0 flex-1 truncate" title={item.name}>
                   {item.name}
