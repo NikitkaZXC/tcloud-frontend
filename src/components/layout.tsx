@@ -13,6 +13,7 @@ import {
   SendIcon,
   SettingsIcon,
   SunIcon,
+  Trash2Icon,
   UsersIcon,
   XIcon,
 } from 'lucide-react'
@@ -38,6 +39,7 @@ import { load, save } from '@/lib/prefs'
 import { isUnavailable, storageName } from '@/lib/names'
 import { migrateLegacy, updateSettings } from '@/lib/settings'
 import { setTheme, useTheme } from '@/lib/theme'
+import { fetchTrash, TRASH_COUNT_KEY } from '@/lib/trash'
 import type { Me } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { t, useLang } from '@/lib/i18n'
@@ -53,6 +55,7 @@ function Item({
   collapsed,
   onNavigate,
   badge = 0,
+  badgeLabel,
 }: {
   to: string
   label: string
@@ -60,6 +63,7 @@ function Item({
   collapsed: boolean
   onNavigate: () => void
   badge?: number
+  badgeLabel?: string
 }) {
   return (
     <NavLink
@@ -71,7 +75,7 @@ function Item({
       <Icon className="size-[1.125rem] shrink-0" />
       <span className={cn('truncate', collapsed && 'sr-only')}>{label}</span>
       {badge > 0 && (
-        <span className={cn('fx-label text-primary tabular-nums', collapsed ? 'absolute top-0 right-1' : 'ml-auto')} aria-label={t('invitations.count', { n: badge })}>
+        <span className={cn('fx-label text-primary tabular-nums', collapsed ? 'absolute top-0 right-1' : 'ml-auto')} aria-label={badgeLabel}>
           {badge}
         </span>
       )}
@@ -186,6 +190,7 @@ function Sidebar({
   const list = useRef<HTMLDivElement>(null)
   const pill = useRef<HTMLDivElement>(null)
   const storages = useStorages()
+  const trash = useQuery({ queryKey: TRASH_COUNT_KEY, queryFn: () => fetchTrash('', 0, 1) })
   const invitations = useQuery({ queryKey: INVITATIONS_KEY, queryFn: myInvitations, enabled: me.role === 'user', refetchInterval: INVITATIONS_POLL_MS })
   const admin = [
     { to: '/users', label: t('nav.users'), icon: UsersIcon, show: isAdmin(me) },
@@ -260,8 +265,9 @@ function Sidebar({
             <span className={cn('truncate', collapsed && 'sr-only')}>{t('nav.storages')}</span>
           </Link>
           {!collapsed && <StorageLinks onNavigate={onNavigate} />}
+          <Item to="/trash" label={t('nav.trash')} icon={Trash2Icon} collapsed={collapsed} onNavigate={onNavigate} badge={trash.data?.total} badgeLabel={t('trash.total', { n: trash.data?.total ?? 0 })} />
           <Item to="/tasks" label={t('nav.tasks')} icon={ListChecksIcon} collapsed={collapsed} onNavigate={onNavigate} />
-          {me.role === 'user' && <Item to="/invitations" label={t('nav.invitations')} icon={MailIcon} collapsed={collapsed} onNavigate={onNavigate} badge={invitations.data?.length} />}
+          {me.role === 'user' && <Item to="/invitations" label={t('nav.invitations')} icon={MailIcon} collapsed={collapsed} onNavigate={onNavigate} badge={invitations.data?.length} badgeLabel={t('invitations.count', { n: invitations.data?.length ?? 0 })} />}
           <Item to="/settings" label={t('nav.settings')} icon={SettingsIcon} collapsed={collapsed} onNavigate={onNavigate} />
           {admin.length > 0 && (
             <div role="group" aria-labelledby="nav-admin" className="fx-dotted mt-2 grid gap-1 border-t pt-2">

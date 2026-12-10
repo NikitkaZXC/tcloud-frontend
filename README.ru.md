@@ -27,7 +27,7 @@ flowchart LR
 
 ## Основные ручки
 
-Страницы (`src/App.tsx`): `/login`, `/register`, `/dashboard`, `/files` (хранилища; `?path=` — папка), `/search`, `/tasks`,
+Страницы (`src/App.tsx`): `/login`, `/register`, `/dashboard`, `/files` (хранилища; `?path=` — папка), `/search`, `/tasks`, `/trash`,
 `/invitations` (пользователи), `/account`, `/settings`, `/users`, `/users/:id` (admin), `/telegram` (root), `/s/:token` (публичная ссылка, без аккаунта).
 
 | Ручка бэкенда (`/api…`) | Зачем |
@@ -39,6 +39,7 @@ flowchart LR
 | `GET/POST /storages`, `PATCH/DELETE /storages/{id}`, `GET /storages/activity` | хранилища, лампы чтения/записи |
 | `GET/POST/DELETE /folders` | листинг (курсор, сортировка), новая папка, удаление |
 | `GET /files/search`, `/files/search/mimes`, `DELETE /files/{id}` | поиск, форматы, удаление файла |
+| `GET/DELETE /trash`, `POST /trash/{id}/restore`, `DELETE /trash/{id}` | корзина: список, восстановление, удаление навсегда, очистка |
 | `GET /files/{id}/download`, `/files/{id}/thumb` | скачивание, миниатюра |
 | `POST /uploads`, `/uploads/sessions` (+ `PUT/GET/DELETE /{id}`), `/uploads/batch` | загрузка файла, частями, по ссылкам |
 | `POST /folders/archive`, `/folders/archive/selection`, `GET /tasks/{id}/archive` | архив папки или выбранного |

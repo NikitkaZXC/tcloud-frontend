@@ -28,6 +28,8 @@ describe('settings', () => {
     expect(next.interface.theme).toBe('light')
     expect(next.archives).toEqual(DEFAULT_SETTINGS.archives)
     expect(next.telegram).toEqual({ chat_folder: true })
+    expect(next.trash).toEqual({ enabled: true, retention_days: 30 })
+    expect(mergeSettings(next, { trash: { retention_days: 7 } }).trash).toEqual({ enabled: true, retention_days: 7 })
     expect(DEFAULT_SETTINGS.interface.theme).toBe('dark')
     expect(DEFAULT_SETTINGS.interface.fx_easter_eggs).toBe(true)
   })

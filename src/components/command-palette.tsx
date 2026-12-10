@@ -87,6 +87,7 @@ export function CommandPalette() {
     fixed('p:dashboard', 'palette.pages', 'nav.dashboard', go('/dashboard')),
     fixed('p:files', 'palette.pages', 'nav.storages', go('/files')),
     fixed('p:tasks', 'palette.pages', 'nav.tasks', go('/tasks')),
+    fixed('p:trash', 'palette.pages', 'nav.trash', go('/trash')),
     fixed('p:account', 'palette.pages', 'nav.account', go('/account')),
     fixed('p:settings', 'palette.pages', 'nav.settings', go('/settings')),
     ...(isAdmin(me) ? [fixed('p:users', 'palette.pages', 'nav.users', go('/users'))] : []),

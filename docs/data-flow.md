@@ -13,6 +13,8 @@ Every request goes through `api.*` (`src/lib/api.ts`). The `QueryClient` default
 | `['me']` | `GET /users/me` | `hooks/use-me.ts` | `queryFn` calls `hydrateSettings(me.settings)` |
 | `['storages']` | `GET /storages` | `hooks/use-storages.ts` | `staleTime` 5 s (`STORAGES_STALE_MS`): own changes invalidate at once, other people's show up within 5 s on the next mount |
 | `['folder', path, {sort_by, sort_order, folders_first, lang, limit}]` (`listingKey`) | `GET /folders?path=&sort_by=&sort_order=&folders_first=&lang=&limit=&cursor=` | `components/folder-view.tsx` (`useInfiniteQuery`) | pages of `limit` = `interface.page_size` (20/50/100/200, default 20; `pageSizeOf`, the `tcloud.page_size` copy while the server omits the field), the next one by `next_cursor` when the sentinel under the list enters the `IntersectionObserver` with a 600 px margin (or via the "Show more" button); the order comes from the backend, the client does not sort; totals (`size`, `total_files`, `total_folders`, `direct_files`) are only in the first page, cursor pages carry `null`, and the header and "N of M selected" read them through `listingTotals`; a new sort/language/page size = a new key = back to the first page (`placeholderData` keeps the old list until the answer); invalidation refetches the loaded pages one by one from the first (fresh cursors) without resetting the scroll; the palette reads the cache by the `listingKey` of the current sort; mouse hover (`pointerType === 'mouse'`, not touch) or keyboard focus (`:focus-visible`) on a folder link runs `prefetchInfiniteQuery` for its first page with the same `listingKey`/`limit`/sort (`listingOf`, freshness `PREFETCH_STALE_MS` 10 s, so hovering again sends no request); on navigation the page renders from the cache and refreshes in the background |
+| `['trash', 'count']` (`TRASH_COUNT_KEY`) | `GET /trash?limit=1` | `components/layout.tsx` (sidebar badge = `total`) | invalidated with every `['trash']` change |
+| `['trash', 'list', storageId]` (`trashListKey`) | `GET /trash?storage_id=&limit=50&offset=` | `pages/trash.tsx` (`useInfiniteQuery`) | `storageId` `''` = all storages; next page by `offset` while `has_more` (`nextOffset`); refetched every 5 s while `purging > 0` |
 | `['task', id]` | `GET /tasks?ids=…` (batched by `taskLoader`) | `hooks/use-tasks.ts` (`useQueries`) | `refetchInterval` 5 s for `queued`, 1 s otherwise (`pollInterval`), until `done/failed/cancelled`; finished ones get `staleTime: Infinity` |
 | `['task-counts']` | `GET /tasks/counts` | `hooks/use-tasks.ts` (`useTaskCounts`), `pages/dashboard.tsx` | `refetchInterval` 5 s; `TaskWatcher` invalidates per batch |
 | `['storage-activity']` | `GET /storages/activity` | `hooks/use-storages.ts` (`useStorageIo`) | `refetchInterval` 500 ms while any lamp is lit, otherwise 3 s (not polled in the background); `markRead` → `refetch` after 300 ms; merged with the local lamps by `mergeIo`; after a local operation ends, the server's view of it is ignored until an answer later than the end + 1 s (`freshServerIo`) |
@@ -54,6 +56,10 @@ flowchart LR
         bulk["bulkDelete: DELETE one by one"]
         mkdir["POST /folders"]
     end
+    subgraph tr["Trash (trash.tsx, folder-view undo)"]
+        restore["POST /trash/{id}/restore"]
+        purge["DELETE /trash/{id}, DELETE /trash"]
+    end
     subgraph st["Storages (storages.tsx)"]
         stCreate["POST /storages<br/>+ PUT photo"]
         stSave["PATCH /storages/{id}<br/>+ PUT photo"]
@@ -80,7 +86,9 @@ flowchart LR
     end
     watcher["TaskWatcher:<br/>a task finished"]
 
-    delFile & delFolder & bulk --> kDeleted["folder, storages, account,<br/>activity, search, mimes"]
+    delFile & delFolder & bulk --> kDeleted["folder, storages, account,<br/>activity, search, mimes, trash"]
+    restore --> kDeleted
+    purge --> kTrash["trash"]
     mkdir --> kFolderP["folder, parent"]
     stCreate --> kStorageAcc["storages, account"]
     stSave --> kStorages["storages"]

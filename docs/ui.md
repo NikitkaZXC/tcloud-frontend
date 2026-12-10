@@ -90,7 +90,8 @@ center holds the logo (`favicon.svg`, 22 %, `excavate`, error correction `H`), a
 ## Navigation
 
 - **Sidebar** (`components/layout.tsx`): Dashboard, Storages (the list from `GET /api/storages` right under the item,
-  each with a pixel storage icon with read/write lamps), Tasks, Settings; the "Administration" group (Users for
+  each with a pixel storage icon with read/write lamps), Trash (right under the storages list, with the entry count from
+  `GET /api/trash?limit=1` → `total` as a badge), Tasks, Settings; the "Administration" group (Users for
   admin/root, Telegram for root): a dotted divider and an 11 px uppercase label (`role="group"`, not clickable), only
   the divider in the collapsed panel. The active item has a frame that moves between items (its position comes from
   the element with `aria-current`). The panel collapses into a column of icons (`tcloud.sidebar`). The profile is a
@@ -214,6 +215,8 @@ Groups:
   (turning it off deletes the folder, the channels stay). **Extras** (`fx_*`), **Webhooks**.
 - **Interface**: theme, language, start page, folder view, files per page, task filter, animations, delete
   confirmation.
+- **Trash**: `trash.enabled` (default on) and `trash.retention_days` (1/7/30/90, default 30). The hint says the
+  storage owner's setting applies to every delete in their storages, whoever deletes.
 
 How they apply:
 
@@ -376,6 +379,33 @@ and every call uses `request(..., {retry: false})` so a visitor's own session is
   minus the bytes already accepted on this page; server errors (`413 too_large` / `share_quota_exceeded`, `429`,
   `429 send_quota_exceeded` = the link creator's Telegram send quota, with its window and retry time) show under the file.
 - Names are rendered only as React text.
+
+## Trash
+
+`/trash` (`pages/trash.tsx`, lazy, logic in `src/lib/trash.ts`, backend `docs/flows/trash.md`). A storage filter
+(«All storages» or one), then `GET /api/trash?storage_id=&limit=50&offset=` pages, newest first, loaded on scroll with
+the same `LoadMore` sentinel as the folder listing (`useInfiniteQuery`, next `offset` = `nextOffset` while `has_more`).
+Columns: name with a file/folder icon, from where (`trashWhere`: storage name › parent folders, never ids), who deleted
+(`—` for a deleted user), when, «in N days» (`daysLeft(purge_at)`, the exact date as a title), size (and file count for
+folders). Lost entries: a file entry with `lost` gets a red LED chip «deleted in Telegram» and a disabled «Restore»; a
+folder with `lost_files > 0` gets an amber chip «partial: N files lost» and restores what is left. While `purging > 0`
+an amber chip «deleting: N» shows next to the total and the list refetches every `TRASH_PURGING_POLL_MS` 5 s.
+
+- «Restore» → `POST /api/trash/{id}/restore` (`restoreOrClash`). `409 conflict` opens a dialog in the upload
+  `ConflictDialog` style: Cancel / Keep both / Replace (retried with `on_conflict=keep_both|replace`); a file entry
+  shows the `suggested_name`, a folder entry the number of clashing files (`conflicts`). The toast says how many files
+  came back and how many were lost. `410 trash_item_lost` and `404 trash_entry_not_found` are error toasts.
+- «Delete forever» (`DELETE /api/trash/{id}`, confirm) and «Empty trash» for the filtered storage / «Empty all» without
+  a filter (`DELETE /api/trash?storage_id=` / `DELETE /api/trash`, confirm) show only to the storage owner and
+  admin/root (`ownsStorage`, `canEmptyAll`); the backend still answers `403` otherwise. The toast says how many files
+  were queued; the entries vanish at once and the purge runs slowly in the background.
+
+Deleting in the folder view: the confirm text comes from `trashPolicy`. For a storage the user owns (or an ownerless
+one for root) their own `trash` setting is known: «goes to the trash for N days» or «the trash is off: deleted for
+good»; for other storages the owner's setting is unknown, so the text says it goes to the trash if the owner has it on.
+A folder delete that answers a `trash_id` shows «Moved to the trash» with «Undo» (restores that entry; a conflict is an
+error toast, resolved on `/trash`). `DELETE /api/files/{id}` returns no id, so a file delete has no undo; its toast says
+«File moved to the trash» when the own policy is known to be on.
 
 ## Invitations
 

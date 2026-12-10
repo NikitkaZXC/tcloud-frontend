@@ -14,7 +14,7 @@ import type { WebhookSecret as WebhookSecretBody } from '@/lib/types'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { PAGE_SIZES, pageSize } from '@/lib/files'
 import { save as saveLocal } from '@/lib/prefs'
-import { pageSizeOf, resetSettings, type Settings, settingsError, type SettingsPatch, updateSettings, useSettings } from '@/lib/settings'
+import { pageSizeOf, resetSettings, RETENTION_DAYS, type RetentionDays, type Settings, settingsError, type SettingsPatch, updateSettings, useSettings } from '@/lib/settings'
 import { t } from '@/lib/i18n'
 import { type Theme, THEME_SWATCHES, THEMES } from '@/lib/theme'
 import { cn } from '@/lib/utils'
@@ -351,6 +351,19 @@ export function SettingsPage() {
             onChange={(format) => save({ archives: { format } })}
           />
           <Choice label={t('settings.archivePriority')} value={archives.priority} options={priorities(isAdmin(me))} onChange={(priority) => save({ archives: { priority } })} />
+        </div>
+      </Section>
+
+      <Section label={t('nav.trash')}>
+        <div className="grid">
+          <Toggle label={t('settings.trash')} hint={t('settings.trashHint')} checked={settings.trash.enabled} onChange={(enabled) => save({ trash: { enabled } })} />
+          <Choice
+            label={t('settings.trashRetention')}
+            hint={t('settings.trashRetentionHint')}
+            value={String(settings.trash.retention_days)}
+            options={RETENTION_DAYS.map((days) => [String(days), t('trash.days', { n: days })])}
+            onChange={(days) => save({ trash: { retention_days: Number(days) as RetentionDays } })}
+          />
         </div>
       </Section>
 

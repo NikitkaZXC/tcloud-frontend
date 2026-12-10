@@ -46,7 +46,11 @@ export interface Settings {
     page_size?: PageSize
   }
   telegram: { chat_folder: boolean }
+  trash: { enabled: boolean; retention_days: RetentionDays }
 }
+
+export const RETENTION_DAYS = [1, 7, 30, 90] as const
+export type RetentionDays = (typeof RETENTION_DAYS)[number]
 
 export type SettingsPatch = { [G in keyof Settings]?: Partial<Settings[G]> }
 
@@ -68,6 +72,7 @@ export const DEFAULT_SETTINGS: Settings = {
     fx_easter_eggs: true,
   },
   telegram: { chat_folder: true },
+  trash: { enabled: true, retention_days: 30 },
 }
 
 export function mergeSettings(base: Settings, patch: SettingsPatch): Settings {
@@ -76,6 +81,7 @@ export function mergeSettings(base: Settings, patch: SettingsPatch): Settings {
     archives: { ...base.archives, ...patch.archives },
     interface: { ...base.interface, ...patch.interface },
     telegram: { ...base.telegram, ...patch.telegram },
+    trash: { ...base.trash, ...patch.trash },
   }
 }
 

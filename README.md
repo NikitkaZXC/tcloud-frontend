@@ -27,7 +27,7 @@ flowchart LR
 
 ## Main endpoints
 
-Pages (`src/App.tsx`): `/login`, `/register`, `/dashboard`, `/files` (storages; `?path=` is a folder), `/search`, `/tasks`,
+Pages (`src/App.tsx`): `/login`, `/register`, `/dashboard`, `/files` (storages; `?path=` is a folder), `/search`, `/tasks`, `/trash`,
 `/invitations` (users), `/account`, `/settings`, `/users`, `/users/:id` (admin), `/telegram` (root), `/s/:token` (public share link, no account).
 
 | Backend endpoint (`/api…`) | Purpose |
@@ -39,6 +39,7 @@ Pages (`src/App.tsx`): `/login`, `/register`, `/dashboard`, `/files` (storages; 
 | `GET/POST /storages`, `PATCH/DELETE /storages/{id}`, `GET /storages/activity` | storages, read/write lamps |
 | `GET/POST/DELETE /folders` | listing (cursor, sorting), new folder, delete |
 | `GET /files/search`, `/files/search/mimes`, `DELETE /files/{id}` | search, formats, delete a file |
+| `GET/DELETE /trash`, `POST /trash/{id}/restore`, `DELETE /trash/{id}` | trash: list, restore, delete forever, empty |
 | `GET /files/{id}/download`, `/files/{id}/thumb` | download, thumbnail |
 | `POST /uploads`, `/uploads/sessions` (+ `PUT/GET/DELETE /{id}`), `/uploads/batch` | file upload, chunked, by URL |
 | `POST /folders/archive`, `/folders/archive/selection`, `GET /tasks/{id}/archive` | archive a folder or a selection |
