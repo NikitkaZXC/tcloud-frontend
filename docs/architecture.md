@@ -131,7 +131,8 @@ flowchart LR
   `^/api/(uploads|uploads/sessions/[^/]+|storages/[^/]+/photo|public/shares/[^/]+/uploads)$`: `POST /api/uploads` (exactly this path;
   `/api/uploads/sessions`, `/from-url` and the others are under the limit), `PUT /api/uploads/sessions/{id}` (chunks),
   `PUT /api/storages/{id}/photo` and the public share upload `POST /api/public/shares/{token}/uploads`. File bodies
-  (`/api/files/{id}/download|thumb`, `/api/tasks/{id}/archive`, `/api/public/shares/{token}/files/{id}/download|thumb`)
+  (`/api/files/{id}/download|thumb`, `/api/tasks/{id}/archive`, `/api/public/shares/{token}/files/{id}/download|thumb`,
+  `/api/public/shares/{token}/archives/{id}/download`)
   get `gzip off` in their own `location`. A new streaming backend route must be added to these regexes. WebDAV
   (`/dav` and `/dav/*`, the backend's per-storage drives `/dav/<storage>/`, Basic auth) has its own regex `location ~
   ^/dav(/|$)` with the same streaming settings as uploads (`client_max_body_size 0`, `proxy_request_buffering off`,
@@ -203,7 +204,7 @@ header `Retry-After: N`. `toError` puts the value from the body into `body.retry
 header (at least 1 s); `retryAfter(error)` returns N only for 429. There is one notification for the whole app:
 `notifyRateLimit` is a `toast.error` with a fixed `id` (`RATE_LIMIT_TOAST`), so repeated 429s update the same toast
 instead of adding new ones. Regular error notifications (`showError`, `useAction`) skip 429. Only `/auth/signin`, `/auth/register`,
-`/auth/register/challenge` (`NO_RATE_TOAST`) and the public share unlock `/public/shares/<token>/unlock` (`NO_RATE_TOAST_PATTERN`) show no toast: sign-in, registration and the unlock form show the 429 inline with a countdown; the other `/auth/*` calls (password, sessions) show the
+`/auth/register/challenge` (`NO_RATE_TOAST`) and the public share unlock and archive routes `/public/shares/<token>/unlock|archives[/<id>]` (`NO_RATE_TOAST_PATTERN`) show no toast: sign-in, registration, the unlock form and the public archive button show the 429 inline with a countdown; the other `/auth/*` calls (password, sessions) show the
 shared toast. Sending a file (XHR in `lib/upload.ts`) shows the same toast, and so does the per-user Telegram write
 budget (`TELEGRAM_WRITE_USER`: storage edits/photo/delete, file and folder deletes answer a plain `429 rate_limited`).
 

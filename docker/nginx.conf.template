@@ -39,7 +39,7 @@ server {
     proxy_read_timeout 1h;
     proxy_send_timeout 1h;
 
-    location ~ ^/api/public/shares/[^/]+/files/[^/]+/(download|thumb)$ {
+    location ~ ^/api/public/shares/[^/]+/(files/[^/]+/(download|thumb)|archives/[^/]+/download)$ {
         error_log /var/log/nginx/error.log crit;
         gzip off;
         proxy_pass ${API_UPSTREAM};

@@ -91,4 +91,99 @@ describe('SharePage', () => {
     await user.click(await screen.findByRole('link', { name: 'Скачать «<b>a</b>.jpg»' }))
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/Слишком много запросов/)))
   })
+
+  it('builds an archive of the current folder, shows progress and downloads it when done', async () => {
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    let polls = 0
+    const task = { id: 't1', status: 'running', stage: 'archiving', progress: 40, queue_position: null, error: null, archive: null, created_at: '', updated_at: '' }
+    const fetch = vi.fn(async (url: string, _init?: RequestInit) => {
+      if (url.endsWith('/archives')) return json(202, { ...task, status: 'queued', progress: null, queue_position: 2 })
+      if (url.endsWith('/archives/t1')) return json(200, ++polls > 1 ? { ...task, status: 'done', stage: 'done', progress: 100, archive: { name: 'Day 1.zip', format: 'zip', files: 1, size: 3, expires_at: null } } : task)
+      if (url.endsWith('/archives/t1/download')) return new Response('x', { status: 206 })
+      return json(200, url.includes('/items') ? page : info)
+    })
+    vi.stubGlobal('fetch', fetch)
+    renderApp(<SharePage />, { path: '/s/tok?path=Day%201', route: '/s/:token' })
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: /Скачать папку/ }))
+    expect(await screen.findByText(/сборка архива · 40%/)).toBeTruthy()
+    const post = fetch.mock.calls.find(([url]) => url.endsWith('/archives'))!
+    expect([post[1]!.method, JSON.parse(post[1]!.body as string)]).toEqual(['POST', { folders: ['Day 1'], format: 'zip' }])
+    expect((await screen.findByRole('link', { name: 'Архив готов: Day 1.zip' }, { timeout: 3000 })).getAttribute('href')).toBe('/api/public/shares/tok/archives/t1/download')
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(1))
+    expect(fetch.mock.calls.filter(([url]) => url.endsWith('/download'))[0][1]!.headers).toEqual({ Range: 'bytes=0-0' })
+    expect((screen.getByRole('button', { name: /Скачать папку/ }) as HTMLButtonElement).disabled).toBe(false)
+    click.mockRestore()
+  })
+
+  it.each([
+    [409, { code: 'archive_in_progress' }, 'Архив по этой ссылке уже собирается — подождите и попробуйте снова'],
+    [507, { code: 'temp_quota_exceeded', used: 1, limit: 2 }, 'На сервере сейчас нет места для архива — попробуйте позже'],
+    [422, { code: 'too_many_items', limit: 1000 }, 'Слишком много элементов: не больше 1000 за раз'],
+    [403, { code: 'share_forbidden' }, 'Эта ссылка не позволяет такое действие'],
+  ])('maps a %s archive error to text', async (status, error, text) => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (url.endsWith('/archives') ? json(status, { error: { message: 'x', ...error } }) : json(200, url.includes('/items') ? page : info))))
+    open()
+    await userEvent.setup().click(await screen.findByRole('button', { name: /Скачать папку/ }))
+    expect((await screen.findByRole('alert')).textContent).toBe(text)
+  })
+
+  it('counts down a 429 on archive start without the shared toast', async () => {
+    vi.mocked(toast.error).mockClear()
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (url.endsWith('/archives') ? json(429, { error: { code: 'rate_limited', message: 'x', retry_after: 60 } }) : json(200, url.includes('/items') ? page : info))))
+    open()
+    await userEvent.setup().click(await screen.findByRole('button', { name: /Скачать папку/ }))
+    expect(((await screen.findByRole('button', { name: /Подождите/ })) as HTMLButtonElement).disabled).toBe(true)
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it('shows the failure of an archive task', async () => {
+    const task = { id: 't1', status: 'failed', stage: 'archiving', progress: null, queue_position: null, error: { code: 'too_large', message: 'x', limit: 1024 }, archive: null, created_at: '', updated_at: '' }
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (url.endsWith('/archives') ? json(202, { ...task, status: 'queued', error: null }) : url.endsWith('/archives/t1') ? json(200, task) : json(200, url.includes('/items') ? page : info))))
+    open()
+    await userEvent.setup().click(await screen.findByRole('button', { name: /Скачать папку/ }))
+    expect((await screen.findByRole('alert')).textContent).toMatch(/^Файл больше лимита сервера/)
+  })
+
+  it('archives the selection with link-relative folders and file ids, then clears it', async () => {
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const more = { ...page, direct_files: 2, items: [...page.items, { ...page.items[1], id: 'f2', name: 'b.jpg' }] }
+    const task = { id: 't2', status: 'done', stage: 'done', progress: 100, queue_position: null, error: null, archive: { name: 'shared.zip', format: 'zip', files: 2, size: 6, expires_at: null }, created_at: '', updated_at: '' }
+    const fetch = vi.fn(async (url: string, _init?: RequestInit) => {
+      if (url.endsWith('/archives')) return json(202, { ...task, status: 'queued', archive: null })
+      if (url.endsWith('/archives/t2')) return json(200, task)
+      if (url.endsWith('/download')) return new Response('x', { status: 206 })
+      return json(200, url.includes('/items') ? more : info)
+    })
+    vi.stubGlobal('fetch', fetch)
+    open()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('checkbox', { name: 'Выбрать «Day 1»' }))
+    await user.keyboard('{Shift>}')
+    await user.click(screen.getByRole('checkbox', { name: 'Выбрать «b.jpg»' }))
+    await user.keyboard('{/Shift}')
+    expect(screen.getByText('Выбрано 3 из 3')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: /Скачать выбранное/ }))
+    const post = fetch.mock.calls.find(([url]) => url.endsWith('/archives'))!
+    expect(JSON.parse(post[1]!.body as string)).toEqual({ folders: ['Day 1'], files: ['f1', 'f2'], format: 'zip' })
+    expect(await screen.findByRole('link', { name: 'Архив готов: shared.zip' })).toBeTruthy()
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(1))
+    expect(screen.queryByRole('button', { name: /Скачать выбранное/ })).toBeNull()
+    click.mockRestore()
+  })
+
+  it('downloads a single selected file directly and drops the selection on navigation', async () => {
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const fetch = vi.fn(async (url: string) => (url.includes('/download') ? new Response('x', { status: 206 }) : json(200, url.includes('/items') ? page : info)))
+    vi.stubGlobal('fetch', fetch)
+    open()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('checkbox', { name: 'Выбрать «<b>a</b>.jpg»' }))
+    await user.click(screen.getByRole('button', { name: /Скачать выбранное/ }))
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(1))
+    expect(fetch.mock.calls.some(([url]) => url.endsWith('/archives'))).toBe(false)
+    await user.click(screen.getByRole('link', { name: 'Day 1' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Скачать выбранное/ })).toBeNull())
+    click.mockRestore()
+  })
 })

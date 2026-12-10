@@ -185,7 +185,7 @@ export interface Task {
   file: TFile | null
   source: 'device' | 'url' | 'archive' | 'torrent' | null
   retryable: boolean
-  archive: { name: string; format: ArchiveFormat; files: number; size: number | null; expires_at: string | null } | null
+  archive: TaskArchive | null
   torrent?: TaskTorrent | null
   created_at: string
   updated_at: string
@@ -217,6 +217,14 @@ export interface Torrent {
 export interface TorrentStart extends Omit<UploadOptions, 'path'> {
   path: string
   files: number[]
+}
+
+export interface TaskArchive {
+  name: string
+  format: ArchiveFormat
+  files: number
+  size: number | null
+  expires_at: string | null
 }
 
 export interface StorageActivity {
@@ -516,6 +524,8 @@ export interface PublicShare {
   upload_bytes_left: number | null
   file: PublicFile | null
 }
+
+export type PublicArchive = Pick<Task, 'id' | 'status' | 'stage' | 'progress' | 'queue_position' | 'error' | 'archive' | 'created_at' | 'updated_at'>
 
 export interface PublicListing {
   path: string

@@ -1,8 +1,10 @@
 import { QueryClient } from '@tanstack/react-query'
 import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Me, Role, User } from '@/lib/types'
 import { json, renderApp } from '@/test-utils'
+import { FolderView } from '@/components/folder-view'
 import { UrlUploadDialog } from '@/components/upload-dialog'
 import { AccountPage } from './account'
 import { DashboardPage } from './dashboard'
@@ -98,5 +100,34 @@ describe('antivirus bypass by role', () => {
     await screen.findByRole('dialog')
     expect(screen.queryByText('Принимать непроверяемые') != null).toBe(shown)
     expect(screen.queryByText('Не проверять антивирусом') != null).toBe(shown)
+  })
+})
+
+describe('folder archives for a grantee', () => {
+  it('offers the folder and selection archives in a storage the user does not own', async () => {
+    const listing = { path: 'tcloud/s1/docs', size: 0, total_files: 0, total_folders: 1, direct_files: 0, next_cursor: null, items: [
+      { type: 'folder', id: 'd1', path: 'tcloud/s1/docs/sub', name: 'sub', size: 0, files: 0, created_at: '', updated_at: '', access: null },
+    ] }
+    const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      const path = url.split('?')[0]
+      if (path === '/api/storages') return json(200, [{ id: 's1', name: 'Team', owner_id: 'boss', available: true }])
+      if (path === '/api/folders') return json(200, listing)
+      if (init?.method === 'POST') return json(202, { id: 't1', status: 'queued' })
+      return json(200, [])
+    })
+    vi.stubGlobal('fetch', fetch)
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }))
+    renderApp(<FolderView path="tcloud/s1/docs" />, { client: client('user'), path: '/files?path=tcloud/s1/docs' })
+    const user = userEvent.setup()
+    expect(screen.queryByRole('button', { name: /Поделиться/ })).toBeNull()
+    await user.click(await screen.findByRole('button', { name: 'Скачать папку' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'zip' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Выбрать «sub»' }))
+    await user.click(screen.getByRole('button', { name: 'Скачать архивом' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'zip' }))
+    await waitFor(() => expect(fetch.mock.calls.filter(([, init]) => init?.method === 'POST').map(([url, init]) => [url.split('?')[0], init?.body ?? null])).toEqual([
+      ['/api/folders/archive', null],
+      ['/api/folders/archive/selection', JSON.stringify({ files: [], folders: ['tcloud/s1/docs/sub'], format: 'zip', priority: 'normal' })],
+    ]))
   })
 })

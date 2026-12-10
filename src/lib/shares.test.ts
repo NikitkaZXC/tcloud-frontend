@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { json } from '@/test-utils'
+import { toast } from 'sonner'
 import { ApiError } from './api'
 import {
   canShare,
@@ -14,12 +15,16 @@ import {
   myShares,
   presetOf,
   PRESETS,
+  publicArchive,
+  publicArchiveError,
+  publicArchiveUrl,
   publicDownloadUrl,
   publicInfo,
   publicItems,
   publicThumbUrl,
   publicUpload,
   shareUrl,
+  startPublicArchive,
   storageShares,
   unlockShare,
   updateShare,
@@ -188,5 +193,30 @@ describe('public api', () => {
     expect(sent[0]).toBe(file)
     expect(progress).toEqual([1])
     expect(fetch).not.toHaveBeenCalled()
+  })
+})
+
+describe('public archives', () => {
+  it('starts, polls and downloads through the link routes without the shared 429 toast', async () => {
+    const fetch = vi.fn(async (url: string) => (url.endsWith('/archives') ? json(429, { error: { code: 'rate_limited', message: 'x', retry_after: 9 } }) : json(200, { id: 't1' })))
+    vi.stubGlobal('fetch', fetch)
+    vi.mocked(toast.error).mockClear()
+    await expect(startPublicArchive('a/b', { folders: [''], format: 'zip' })).rejects.toBeInstanceOf(ApiError)
+    await publicArchive('a/b', 't1')
+    expect(calls(fetch)).toEqual([
+      ['POST', '/api/public/shares/a%2Fb/archives', { folders: [''], format: 'zip' }],
+      ['GET', '/api/public/shares/a%2Fb/archives/t1', undefined],
+    ])
+    expect(toast.error).not.toHaveBeenCalled()
+    expect(publicArchiveUrl('a/b', 't1')).toBe('/api/public/shares/a%2Fb/archives/t1/download')
+  })
+
+  it('maps archive errors for visitors', () => {
+    const error = (status: number, body: Record<string, unknown>) => new ApiError(status, { message: 'x', ...body } as never)
+    expect(publicArchiveError(error(409, { code: 'archive_in_progress' }))).toBe('Архив по этой ссылке уже собирается — подождите и попробуйте снова')
+    expect(publicArchiveError(error(507, { code: 'insufficient_storage' }))).toBe('На сервере сейчас нет места для архива — попробуйте позже')
+    expect(publicArchiveError(error(413, { code: 'too_large', limit: 1024 }))).toMatch(/^Архив больше лимита сервера/)
+    expect(publicArchiveError(error(410, { code: 'archive_expired' }))).toBe('Срок хранения архива истёк')
+    expect(publicArchiveError(error(404, { code: 'folder_not_found' }))).toBe('Часть выбранного уже удалена — обновите папку')
   })
 })

@@ -40,6 +40,7 @@ Every request goes through `api.*` (`src/lib/api.ts`). The `QueryClient` default
 | `['webdav-drives']` (`DRIVES_KEY`) | `GET /webdav/drives` | `pages/drives.tsx`, `components/drives.tsx` (`StorageDrive` dialog) | no passwords in it; the password (`GET`/`POST /webdav/drives/{id}/password`) is fetched outside TanStack Query into component state only, and the first fetch of a drive without `has_password` invalidates this key |
 | `['my-shares']` | `GET /shares` | `components/share-dialog.tsx` (`MyLinks`) on `/account` | links the user created |
 | `['public-share', token]` | `GET /public/shares/{token}` | `pages/share.tsx` | `retry: false`; `401 share_password_required` → password form, unlock invalidates it; any `404` → "link not found or expired" |
+| `['public-archive', token, id]` | `GET /public/shares/{token}/archives/{id}` | `pages/share.tsx` (`FolderArchive`) | after `POST …/archives`; `retry: false`, polled every 1.5 s until `done`/`failed`/`cancelled`, a 429 waits `retry_after`; the id is component state only |
 | `['public-items', token, path, params]` | `GET /public/shares/{token}/items` | `pages/share.tsx` (`useInfiniteQuery`) | 50 per page, default sort, `path` relative to the link root (`?path=` in the page URL); a successful upload invalidates it |
 | `['api-keys', userId]` | `GET /users/{id}/api-keys` | `components/api-keys.tsx` | |
 | `['upload-sessions', userId]` | `GET /uploads/sessions?user_id=` | `pages/user.tsx` | the "Unfinished uploads" card (root sees anyone, admin the `user` role), the cross sends `DELETE /uploads/sessions/{id}` |
