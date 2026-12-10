@@ -7,6 +7,7 @@ import {
   MailIcon,
   MenuIcon,
   MoonIcon,
+  NetworkIcon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
   SearchIcon,
@@ -261,6 +262,7 @@ function Sidebar({
           </Link>
           {!collapsed && <StorageLinks onNavigate={onNavigate} />}
           <Item to="/tasks" label={t('nav.tasks')} icon={ListChecksIcon} collapsed={collapsed} onNavigate={onNavigate} />
+          <Item to="/drives" label={t('nav.drives')} icon={NetworkIcon} collapsed={collapsed} onNavigate={onNavigate} />
           {me.role === 'user' && <Item to="/invitations" label={t('nav.invitations')} icon={MailIcon} collapsed={collapsed} onNavigate={onNavigate} badge={invitations.data?.length} />}
           <Item to="/settings" label={t('nav.settings')} icon={SettingsIcon} collapsed={collapsed} onNavigate={onNavigate} />
           {admin.length > 0 && (

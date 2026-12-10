@@ -532,3 +532,18 @@ export interface GuardStatus {
   floods: GuardFlood[]
   config: GuardConfig
 }
+
+export interface Drive {
+  storage_id: string
+  title: string
+  name: string
+  url: string
+  login: string
+  has_password: boolean
+}
+
+export interface DrivePassword {
+  storage_id: string
+  login: string
+  password: string
+}

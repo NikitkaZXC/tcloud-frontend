@@ -116,7 +116,7 @@ describe('StorageList actions', () => {
   const other = { ...storage, id: 'other', name: 'Theirs', owner_id: 'u9' } as Storage
 
   function setup(role: string) {
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => (url === '/api/storages' ? json(200, [own, other]) : url === '/api/account' ? json(200, { telegram_connected: false }) : json(200, []))))
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (url === '/api/storages' ? json(200, [own, other]) : url === '/api/webdav/drives' ? json(200, [{ storage_id: 'other', title: 'Theirs', name: 'theirs', url: '/dav/theirs/', login: 'me', has_password: false }]) : url === '/api/account' ? json(200, { telegram_connected: false }) : json(200, []))))
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
     client.setQueryData(['me'], { id: 'me', role, grants: [], settings: {} } as unknown as Me)
     renderApp(<StorageList />, { client })
@@ -128,14 +128,23 @@ describe('StorageList actions', () => {
     setup('user')
     await screen.findByRole('link', { name: 'Mine' })
     expect(screen.getByRole('button', { name: /Создать/ })).toBeTruthy()
-    expect(within(card('Mine')).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Доступ', 'Поделиться', 'Изменить', 'Удалить'])
-    expect(within(card('Theirs')).queryAllByRole('button')).toHaveLength(0)
+    expect(within(card('Mine')).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Сетевой диск', 'Доступ', 'Поделиться', 'Изменить', 'Удалить'])
+    expect(within(card('Theirs')).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Сетевой диск'])
   })
 
   it('shows manage actions on every storage to an admin', async () => {
     setup('admin')
     await screen.findByRole('link', { name: 'Theirs' })
-    expect(within(card('Theirs')).getAllByRole('button')).toHaveLength(4)
+    expect(within(card('Theirs')).getAllByRole('button')).toHaveLength(5)
+  })
+
+  it('opens the network drive of a storage from its card', async () => {
+    setup('user')
+    await screen.findByRole('link', { name: 'Theirs' })
+    await userEvent.setup().click(within(card('Theirs')).getByRole('button', { name: 'Сетевой диск' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByText(`${location.origin}/dav/theirs/`)).toBeTruthy()
+    expect(within(dialog).getByText('Пароль создастся при первом показе или копировании')).toBeTruthy()
   })
 })
 

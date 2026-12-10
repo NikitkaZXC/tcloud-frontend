@@ -28,7 +28,7 @@ flowchart LR
 ## Основные ручки
 
 Страницы (`src/App.tsx`): `/login`, `/register`, `/dashboard`, `/files` (хранилища; `?path=` — папка), `/search`, `/tasks`,
-`/invitations` (пользователи), `/account`, `/settings`, `/users`, `/users/:id` (admin), `/telegram` (root), `/s/:token` (публичная ссылка, без аккаунта).
+`/drives` (сетевые диски), `/invitations` (пользователи), `/account`, `/settings`, `/users`, `/users/:id` (admin), `/telegram` (root), `/s/:token` (публичная ссылка, без аккаунта).
 
 | Ручка бэкенда (`/api…`) | Зачем |
 |---|---|
@@ -49,6 +49,7 @@ flowchart LR
 | `GET /invitations`, `POST /invitations/{id}/accept`, `DELETE /invitations/{id}` | приглашённый принимает или отклоняет |
 | `POST/GET /shares`, `PATCH/DELETE /shares/{id}`, `POST /shares/close`, `GET /storages/{id}/shares` | публичные ссылки, закрытие доступа |
 | `GET /storages/{id}/access?path=` | кто имеет доступ к хранилищу или папке (панель «Доступ») |
+| `GET /webdav/drives`, `GET/POST /webdav/drives/{id}/password` | сетевые диски WebDAV: адреса, показ и смена пароля диска |
 | `GET /public/shares/{token}` (+ `/unlock`, `/items`, `/files/{id}/download\|thumb`, `/uploads`) | публичная страница `/s/:token` |
 | `GET /telegram`, `POST /telegram/{session}/qr\|code\|sign-in\|password\|logout` | вход в три сессии Telegram |
 

@@ -122,11 +122,11 @@ const priorities = (admin: boolean): [Settings['uploads']['priority'], string, b
 
 const MIB = 1024 * 1024
 
-function NumberSetting({ label, hint, value, min = 0, max, onSave }: { label: string; hint: string; value: number; min?: number; max?: number; onSave: (next: number) => Promise<unknown> }) {
+function NumberSetting({ label, hint, value, min = 0, max, scale = 1, onSave }: { label: string; hint: string; value: number; min?: number; max?: number; scale?: number; onSave: (next: number) => Promise<unknown> }) {
   const [draft, setDraft] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const text = draft ?? (value ? String(value) : '')
-  const next = Math.min(Math.max(min, Math.round(Number(text) || 0)), max ?? Infinity)
+  const text = draft ?? (value ? String(Math.round(value / scale)) : '')
+  const next = Math.min(max ?? Infinity, Math.max(min, Math.round(Number(text) || 0))) * scale
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -151,7 +151,7 @@ function NumberSetting({ label, hint, value, min = 0, max, onSave }: { label: st
             max={max}
             step={1}
             inputMode="numeric"
-            placeholder="0"
+            placeholder={String(min)}
             value={text}
             onChange={(e) => setDraft(e.target.value)}
             aria-labelledby={ids.label}
@@ -354,8 +354,10 @@ export function SettingsPage() {
             <NumberSetting
               label={t('settings.maxFileSize')}
               hint={t('settings.maxFileSizeHint')}
-              value={Math.round(uploads.max_file_size / MIB)}
-              onSave={(next) => updateSettings({ uploads: { max_file_size: next * MIB } })}
+              value={uploads.max_file_size}
+              min={0}
+              scale={MIB}
+              onSave={(max_file_size) => updateSettings({ uploads: { max_file_size } })}
             />
           )}
         </div>
@@ -463,6 +465,21 @@ export function SettingsPage() {
       {me?.role === 'root' && (
         <Section label={t('guard.settings')}>
           <GuardSettings />
+        </Section>
+      )}
+
+      {me?.role === 'root' && (
+        <Section label={t('settings.webdav')}>
+          <div className="grid">
+            <NumberSetting
+              label={t('settings.davUploads')}
+              hint={t('settings.davUploadsHint')}
+              value={settings.webdav.max_uploads}
+              min={1}
+              max={64}
+              onSave={(max_uploads) => updateSettings({ webdav: { max_uploads } })}
+            />
+          </div>
         </Section>
       )}
 

@@ -11,6 +11,7 @@ import { LoginPage } from '@/pages/login'
 const AccountPage = lazy(() => import('@/pages/account').then((m) => ({ default: m.AccountPage })))
 const DashboardPage = lazy(() => import('@/pages/dashboard').then((m) => ({ default: m.DashboardPage })))
 const RegisterPage = lazy(() => import('@/pages/register').then((m) => ({ default: m.RegisterPage })))
+const DrivesPage = lazy(() => import('@/pages/drives').then((m) => ({ default: m.DrivesPage })))
 const InvitationsPage = lazy(() => import('@/pages/invitations').then((m) => ({ default: m.InvitationsPage })))
 const SearchPage = lazy(() => import('@/pages/search').then((m) => ({ default: m.SearchPage })))
 const SharePage = lazy(() => import('@/pages/share').then((m) => ({ default: m.SharePage })))
@@ -48,6 +49,7 @@ function AppRoutes() {
         <Route path="/files" element={<FilesPage />} />
         <Route path="/search" element={<SearchPage />} />
         <Route path="/tasks" element={<TasksPage />} />
+        <Route path="/drives" element={<DrivesPage />} />
         <Route path="/invitations" element={<InvitationsPage />} />
         <Route path="/account" element={<AccountPage />} />
         <Route path="/settings" element={<SettingsPage />} />

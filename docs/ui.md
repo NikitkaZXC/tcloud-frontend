@@ -215,7 +215,7 @@ Groups:
 - **Uploads**: how to send, encryption, name conflicts, priority, unscannable files; for root, previews of encrypted
   files for everyone (`uploads.previews`), antivirus scanning for everyone (`uploads.antivirus`, off = every upload is
   accepted unscanned with the warning `scan_skipped`, the upload dialogs hide "Skip antivirus scan") and the maximum file size `uploads.max_file_size` in MiB with a "Save"
-  button (0 or empty means no limit; larger files get `413 too_large` with the limit).
+  button (`NumberSetting`, also used for `webdav.max_uploads` and `torrents.*`) (0 or empty means no limit; larger files get `413 too_large` with the limit).
 - **Telegram guard** (root only, `GuardSettings` in `components/guard.tsx`): the account-wide limits of
   `PATCH /api/telegram/guard/config` (messages/deletes/edits/reads per minute, new channels per day, download slots,
   daily upload volume per user in GB, background slowdown, cool-down, account-wide pause, breaker thresholds), each with
@@ -227,7 +227,8 @@ Groups:
   torrent (1–10000), unfinished torrents per user and on the server (0 = unlimited), stall, metadata and choice timeouts
   in minutes, largest `.torrent` file (KiB, ≤ 16384). Meaning in `tcloud-backend/docs/flows/torrents.md`.
 - **Archives**: format, priority. **Telegram**: `telegram.chat_folder` puts storage channels into a "TCloud" chat folder
-  (turning it off deletes the folder, the channels stay). **Extras** (`fx_*`), **Webhooks**.
+  (turning it off deletes the folder, the channels stay). **Network drives** (root only): `webdav.max_uploads`, WebDAV
+  upload bodies one user may stream at once (1–64, default 4; more get `503 dav_busy`). **Extras** (`fx_*`), **Webhooks**.
 - **Interface**: theme, language, start page, folder view, files per page, task filter, animations, delete
   confirmation.
 
@@ -323,7 +324,29 @@ closes and the list refreshes at once, and a photo error gets its own toast "Sto
 upload", so sending again does not create a second channel.
 
 «Share» (`ShareStorage`, share icon) opens the share dialog for the whole storage, «Access» (`StorageAccess`, shield
-icon, plus the access marks) the access panel of the storage (see below).
+icon, plus the access marks) the access panel of the storage (see below). «Network drive» (`StorageDrive`, network
+icon) is on every card for everyone who sees the storage and opens the drive info of that storage (see Network drives).
+
+## Network drives
+
+`/drives` (`pages/drives.tsx`, lazy, sidebar item «Сетевые диски» for everyone, also in Ctrl+K) lists every storage the
+user can see as a WebDAV drive (`GET /api/webdav/drives`, backend `docs/flows/webdav.md`). Each drive (`DriveInfo` in
+`components/drives.tsx`, also used by `StorageDrive`'s dialog on storage cards) shows:
+
+- the full address `${location.origin}` + `url` (`driveUrl`, the backend gives the percent-encoded path
+  `/dav/<name>/`) and the login, each with «Copy»;
+- the password, hidden by default; «Show»/«Copy» fetch it on demand (`GET /api/webdav/drives/{id}/password`, which
+  creates it on first use, hence the "created on first show" hint while `has_password` is false). It lives only in the
+  component state (never in the query cache, a mutation cache or localStorage) and is gone when the card or dialog
+  unmounts;
+- «Change password» behind a `Confirm` warning that the old password stops working on all devices at once →
+  `POST …/password`, the new one replaces the one in state.
+
+Errors go through `showError` (`503 encryption_unavailable` when the server has no encryption key, `403` for a storage
+no longer visible, `429` the shared toast). Below the list «How to connect» (`DriveHowTo`): macOS Finder (Cmd+K, full
+URL), Windows (rclone/WinSCP/Cyberduck recommended; the built-in client needs HTTPS and refuses files over ~50 MB by
+default), Linux (davfs2, rclone) and tips (work on documents locally and copy finished files; deletions go to the trash
+if it is enabled; always the full drive URL, not the site root). The storage-card dialog links to this page instead.
 
 ## Sharing
 
