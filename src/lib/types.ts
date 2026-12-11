@@ -585,6 +585,8 @@ export interface GuardConfig {
   breaker_floods: number
   breaker_cooldown_seconds: number
   daily_upload_gb: number
+  restricted_probe_seconds: number
+  restricted_max_probe_seconds: number
 }
 
 export type GuardOrigin = 'api' | 'share' | 'webdav' | 'torrent' | 'upload' | 'archive' | 'previews' | 'trash' | 'other'
@@ -633,6 +635,9 @@ export interface GuardRestricted {
   kind: GuardFloodKind
   action: string
   at: string
+  probe_at?: string | null
+  backoff?: number | null
+  probes?: number
 }
 
 export interface GuardStatus {

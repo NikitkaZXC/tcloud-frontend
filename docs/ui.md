@@ -312,7 +312,9 @@ Above the blocks, admin/root see a red banner (`GuardBanner`, `role="alert"`, `g
 (reason, until) or any class is paused (classes, longest countdown). When Telegram restricted the account
 (`restricted.kind` = `peer_flood` / `frozen`) the banner leads with a critical line (larger text) with the advice: stop
 uploads and deletes, do not retry, @SpamBot and appeal, lower the limits, then «Возобновить», plus a «Что делать» link to
-the backend `docs/account-safety.md`; the plain breaker line is not repeated then. It is shown even when the Telegram block is
+the backend `docs/account-safety.md`, and the next automatic probe time with the attempt number (`restricted.probe_at`,
+`probes`); the plain breaker line is not repeated then. Root sets the probe interval and its cap in «Защита Telegram»
+(`restricted_probe_seconds`, `restricted_max_probe_seconds`). It is shown even when the Telegram block is
 hidden; guard alerts appear nowhere else in the UI.
 
 A hidden block is not rendered, and its query is not sent.

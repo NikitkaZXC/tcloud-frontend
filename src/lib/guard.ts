@@ -138,6 +138,8 @@ export const GUARD_FIELDS: GuardField[] = [
   { key: 'breaker_seconds', min: 1, max: DAY },
   { key: 'breaker_floods', min: 1, max: 100 },
   { key: 'breaker_cooldown_seconds', min: 60, max: 7 * DAY },
+  { key: 'restricted_probe_seconds', min: 60, max: 7 * DAY },
+  { key: 'restricted_max_probe_seconds', min: 60, max: 30 * DAY },
 ]
 
 export function configPatch(config: GuardConfig, draft: Partial<Record<keyof GuardConfig, string>>): Partial<GuardConfig> {

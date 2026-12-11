@@ -162,6 +162,7 @@ export function GuardBanner() {
         <p className="flex flex-wrap items-center gap-2 text-base">
           <StatusLight ok={false} />
           {t('guard.bannerRestricted', { kind: kindName(alert.restricted) })}
+          {guard.data.restricted?.probe_at && <span>{t('guard.restrictedProbe', { time: formatShortDate(guard.data.restricted.probe_at), n: (guard.data.restricted.probes ?? 0) + 1 })}</span>}
           <a href={SAFETY_DOC} target="_blank" rel="noreferrer" className="fx-more text-sm">
             {t('guard.restrictedMore')}
           </a>

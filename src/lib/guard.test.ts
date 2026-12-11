@@ -19,6 +19,8 @@ const config: GuardConfig = {
   breaker_floods: 3,
   breaker_cooldown_seconds: 21600,
   daily_upload_gb: 50,
+  restricted_probe_seconds: 21600,
+  restricted_max_probe_seconds: 172800,
 }
 const load = (send: number): GuardLoad => ({
   actions: {

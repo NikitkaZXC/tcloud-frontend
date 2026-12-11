@@ -106,6 +106,7 @@ describe('wait notices', () => {
     expect(waitNotice({ code: 'send_quota', params: {}, reason: 'send_quota', seconds: 100, until: later }, now)).toBe('Telegram send limit: will be sent after 02:05 PM')
     setLang('ru')
     expect(waitNotice({ code: 'flood_wait', params: {}, reason: 'flood_wait', seconds: 100, until: later }, now)).toBe('Telegram попросил подождать до 14:05')
+    expect(waitNotice({ code: 'telegram_restricted', params: {}, reason: 'telegram_restricted', seconds: 100, until: later }, now)).toBe('Аккаунт Telegram ограничен — повторим автоматически в 14:05')
     const tomorrow = new Date(2026, 11, 11, 8, 30).toISOString()
     expect(waitNotice({ code: 'send_quota', params: {}, reason: 'send_quota', seconds: 100, until: tomorrow }, now)).toBe('Лимит отправки в Telegram: отправится после 11.12.2026, 08:30')
     expect(waitNotice({ code: 'flood_wait', params: {}, reason: 'flood_wait', seconds: 30 }, now)).toBeNull()

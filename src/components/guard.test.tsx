@@ -23,6 +23,8 @@ const config = {
   breaker_floods: 3,
   breaker_cooldown_seconds: 21600,
   daily_upload_gb: 50,
+  restricted_probe_seconds: 21600,
+  restricted_max_probe_seconds: 172800,
 }
 const load = (send: number, api: number) => ({
   actions: { send: { used: send, limit: 10, remaining: Math.max(10 - send, 0) }, delete: { used: 0, limit: 15, remaining: 15 } },
@@ -94,11 +96,13 @@ describe('telegram guard', () => {
   })
 
   it('shows a critical banner with advice when Telegram restricts the account', async () => {
-    stub('admin', { ...tripped(), breaker: { ...tripped().breaker, kind: 'peer_flood' }, restricted: { kind: 'peer_flood', action: 'send', at: new Date().toISOString() } } as ReturnType<typeof tripped>)
+    stub('admin', { ...tripped(), breaker: { ...tripped().breaker, kind: 'peer_flood' }, restricted: { kind: 'peer_flood', action: 'send', at: new Date().toISOString(), probe_at: soon(), backoff: 21600, probes: 1 } } as ReturnType<typeof tripped>)
     renderApp(<GuardBanner />)
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toContain('спам-ограничение (PEER_FLOOD)')
     expect(alert.textContent).toContain('@SpamBot')
+    expect(alert.textContent).toContain('Следующая автоматическая проверка')
+    expect(alert.textContent).toContain('попытка 2')
     expect(within(alert).getByRole('link', { name: 'Что делать' })).toBeTruthy()
   })
 

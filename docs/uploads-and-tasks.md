@@ -279,7 +279,8 @@ is formatted by `formatBytes`, e.g. `too_big_to_scan`; `scan_skipped` uses `task
 `requested` or `disabled`). An unknown code (and `other`) is shown as the backend's English
 text (`reason` / `message`). The code table is in `tcloud-backend/docs/flows/uploads.md`.
 
-Waits with an end time (`waiting.until`) for `flood_wait`, `send_quota` and `telegram_paused` get a full sentence from
+Waits with an end time (`waiting.until`) for `flood_wait`, `send_quota`, `telegram_paused` and `telegram_restricted`
+(«Аккаунт Telegram ограничен — повторим автоматически в HH:MM») get a full sentence from
 `waitNotice` (`taskWaiting.until.<code>`, time by `formatUntil`: `HH:MM` today, short date otherwise): «Telegram попросил
 подождать до 14:05», «Лимит отправки в Telegram: отправится после 14:05», «Защита Telegram на паузе до …». It goes first in
 the task row meta of the uploads panel (before «На сервере — вкладку можно закрыть») and replaces the generic «ждёт: …» on
