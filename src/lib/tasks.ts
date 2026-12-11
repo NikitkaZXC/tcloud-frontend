@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { ApiError } from './api'
-import { formatBytes, parentPath } from './format'
+import { formatBytes, formatUntil, parentPath } from './format'
 import { DICTIONARIES, type Key, t } from './i18n'
 import type { Task, TaskWaiting, TaskWarning } from './types'
 
@@ -78,6 +78,13 @@ export const warningText = (warning: TaskWarning) =>
 
 export const waitingText = (waiting: TaskWaiting) =>
   codeText(waiting.code === 'queue' ? `taskWaiting.queue.${waiting.params.queue}` : `taskWaiting.${waiting.code}`, waiting.params, waiting.reason)
+
+const UNTIL_CODES = new Set(['flood_wait', 'send_quota', 'telegram_paused'])
+
+export function waitNotice(waiting: TaskWaiting | null, now = Date.now()): string | null {
+  if (!waiting?.until || !UNTIL_CODES.has(waiting.code)) return null
+  return t(`taskWaiting.until.${waiting.code}` as Key, { time: formatUntil(waiting.until, now) })
+}
 
 export const TASKS_PER_REQUEST = 100
 

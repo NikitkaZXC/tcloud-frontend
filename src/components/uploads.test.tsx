@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
+import { formatUntil } from '@/lib/format'
 import { trackTask } from '@/lib/tasks'
 import { json, renderApp } from '@/test-utils'
 import { UploadsButton, UploadsDialog } from './uploads'
@@ -37,4 +38,35 @@ it('flags paused and failed uploads on the indicator and lists them in the panel
   expect(within(dialog).getByRole('button', { name: 'Выбрать файл' })).toBeTruthy()
   await waitFor(() => expect(within(dialog).getAllByText('ошибка').length).toBeGreaterThan(0))
   expect(within(dialog).getAllByText('На сервере — вкладку можно закрыть')).toHaveLength(1)
+})
+
+it('says until when Telegram or the send limit holds an upload', async () => {
+  const until = new Date(Date.now() + 600_000)
+  const time = formatUntil(until.toISOString())
+  const waiting = (id: string, code: string, name: string) => ({
+    id,
+    status: code === 'send_quota' ? 'queued' : 'running',
+    stage: 'uploading_tg',
+    path: `tcloud/s/docs/${name}`,
+    archive: null,
+    file: null,
+    error: null,
+    step: 'sending',
+    source: 'device',
+    waiting: { reason: code, code, params: {}, seconds: 600, until: until.toISOString() },
+  })
+  const items = [waiting('w1', 'flood_wait', 'a.bin'), waiting('w2', 'send_quota', 'b.bin')]
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => (url.startsWith('/api/tasks?') ? json(200, { items }) : json(200, []))))
+  trackTask('w1')
+  trackTask('w2')
+  renderApp(
+    <>
+      <UploadsButton />
+      <UploadsDialog />
+    </>,
+  )
+  await userEvent.setup().click(await screen.findByRole('button', { name: /Загрузки/ }))
+  const dialog = await screen.findByRole('dialog')
+  expect(await within(dialog).findByText(`Telegram попросил подождать до ${time} · На сервере — вкладку можно закрыть`)).toBeTruthy()
+  expect(within(dialog).getByText(`Лимит отправки в Telegram: отправится после ${time} · На сервере — вкладку можно закрыть`)).toBeTruthy()
 })

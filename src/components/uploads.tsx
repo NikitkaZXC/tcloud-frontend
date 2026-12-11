@@ -14,7 +14,7 @@ import { OPEN_UPLOADS, openUploads } from '@/lib/commands'
 import { formatBytes, formatDuration, parentPath } from '@/lib/format'
 import { fileName, humanPath, taskTitle } from '@/lib/names'
 import { ApiError, api, errorText, showError } from '@/lib/api'
-import { forgetTask, stageLabel, statusLabel, useTrackedTasks } from '@/lib/tasks'
+import { forgetTask, stageLabel, statusLabel, useTrackedTasks, waitNotice } from '@/lib/tasks'
 import type { Task } from '@/lib/types'
 import { cancelSending, discardSession, resumeUpload, sameFile, sendTracked, startSending, type StoredSession, usePausedSessions, useSending } from '@/lib/upload'
 import { canCancel, isMeasured, phaseLabel, stepFraction, stepLabel, stepText, taskPhases, taskTrail, trail } from '@/lib/steps'
@@ -297,7 +297,7 @@ function TaskRow({ task, where, cancelDisabled, onCancel }: { task: Task; where:
       where={where}
       label={taskLabel(task)}
       fraction={finished ? undefined : stepFraction(task)}
-      meta={[onServer, isMeasured(task) && speedText(task.speed, task.eta)].filter(Boolean).join(' · ') || undefined}
+      meta={[!finished && waitNotice(task.waiting), onServer, isMeasured(task) && speedText(task.speed, task.eta)].filter(Boolean).join(' · ') || undefined}
       steps={taskTrail(task)}
       error={task.status === 'failed' ? (task.error ? errorText(task.error) : statusLabel('failed')) : undefined}
       muted={task.status === 'cancelled'}

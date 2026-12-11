@@ -290,7 +290,8 @@ already returns.
   daily limit, downloads `active` of the slots; the LED is red with a "paused 1 min 30 s" countdown while
   `paused_until` is ahead, amber with "slow …" during `slow_until`. Breaker row: red LED + "tripped: reason" + since/until
   or "normal"; root gets "Resume" (`Confirm`, `POST /api/telegram/guard/resume`; Telegram's own pauses stay). Last 10
-  FloodWaits: time, wait, class, background/request.
+  FloodWaits: time, wait, class, kind when not a plain FloodWait (`guard.kind.*`: non-Premium speed limit, slow mode,
+  other wait; spam restriction / frozen in red), background/request.
   Load section («Нагрузка», `GuardLoadView`, from `stats` of the same response, no extra request): a 1 / 30 / 60 min
   switch (`aria-pressed` buttons, default 1 min); per class a row (`loadRows`) with a bar and "used of limit" colored by
   load (`loadTone`: green < 60 %, amber < 90 %, red ≥ 90 %), "N left" and a 60-minute sparkline (`sparkPoints`, inline
@@ -298,11 +299,20 @@ already returns.
   limit shows the count only; channels show the 24 h budget (`actions.create.used/limit`) and downloads the active slots
   (`actions.download.active/limit`). Below: «Откуда запросы» — calls per origin in the window (API, public links,
   network drives, torrents, uploads, archives, previews, trash purge, other) with a per-class split, and the FloodWait
-  count of the window.
+  count of the window with a split by kind (`flood_waits.kinds`).
+  «Наши лимиты» (`GuardLimitsView`): which of tcloud's own limits were hit in the selected window (`limitRows` over
+  `limits.items`, fixed order `GUARD_LIMITS`: request pacing with the total wait, user send quota, daily volume, channels
+  per day, download slots, public link streams, WebDAV uploads, torrents), each marked «очередь» (amber: it only queues or
+  slows) or «отказ» (red: it rejects), then «Чаще всего упираются» = the top users by login (`limits.users`). A warning row
+  (`role="status"`, `limitsAlert` over `stats.limits_recent` = last 5 minutes) is amber when only queuing limits were hit
+  and red when a rejecting one was; nothing hit → «Наши лимиты не срабатывали».
 - **Users** (`users`): admin/root only, `GET /api/users`.
 
 Above the blocks, admin/root see a red banner (`GuardBanner`, `role="alert"`, `guardAlert`) while the breaker is open
-(reason, until) or any class is paused (classes, longest countdown). It is shown even when the Telegram block is
+(reason, until) or any class is paused (classes, longest countdown). When Telegram restricted the account
+(`restricted.kind` = `peer_flood` / `frozen`) the banner leads with a critical line (larger text) with the advice: stop
+uploads and deletes, do not retry, @SpamBot and appeal, lower the limits, then «Возобновить», plus a «Что делать» link to
+the backend `docs/account-safety.md`; the plain breaker line is not repeated then. It is shown even when the Telegram block is
 hidden; guard alerts appear nowhere else in the UI.
 
 A hidden block is not rendered, and its query is not sent.
@@ -459,7 +469,8 @@ and every call uses `request(..., {retry: false})` so a visitor's own session is
   drop zone + file picker, one raw `POST …/uploads?name=&path=` at a time over XHR (`publicUpload`, progress, no
   refresh on 401). Before sending, `uploadProblem` checks each file against `max_file_size` and `upload_bytes_left`
   minus the bytes already accepted on this page; server errors (`413 too_large` / `share_quota_exceeded`, `429`,
-  `429 send_quota_exceeded` = the link creator's Telegram send quota, with its window and retry time) show under the file.
+  `daily_upload_limit` of the link creator) show under the file. The Telegram send quota never rejects: over it the file is
+  accepted and sent later by the server.
 - Names are rendered only as React text.
 
 ## Trash

@@ -13,11 +13,13 @@ import { GUARD_KEY, useGuard } from '@/hooks/use-guard'
 import { isAdmin, useMe } from '@/hooks/use-me'
 import { api, errorMessage } from '@/lib/api'
 import { formatShortDate, formatSpan } from '@/lib/format'
-import { configPatch, GUARD_FIELDS, GUARD_ORIGINS, GUARD_WINDOWS, guardAlert, guardRings, type GuardRing, type GuardWindow, type LoadTone, loadRows, SAFETY_DOC, sparkPoints } from '@/lib/guard'
+import { configPatch, GUARD_FIELDS, GUARD_ORIGINS, GUARD_WINDOWS, guardAlert, guardRings, type GuardRing, type GuardWindow, limitRows, limitsAlert, type LoadTone, loadRows, SAFETY_DOC, sparkPoints } from '@/lib/guard'
 import { type Key, t } from '@/lib/i18n'
-import type { GuardConfig, GuardStatus } from '@/lib/types'
+import type { GuardConfig, GuardLoad, GuardStats, GuardStatus } from '@/lib/types'
 
 const className = (id: string) => t(`guard.class.${id}` as Key)
+const kindName = (id: string) => t(`guard.kind.${id}` as Key)
+const limitName = (id: string) => t(`guard.limit.${id}` as Key)
 
 function caption(ring: GuardRing) {
   if (ring.unpaced) return t('guard.unpaced')
@@ -85,7 +87,64 @@ function GuardLoadView({ status }: { status: GuardStatus }) {
           })}
         </ul>
       </div>
-      <p className={`text-sm ${load.flood_waits.total ? 'text-destructive' : 'text-muted-foreground'}`}>{t('guard.floodWaits', { n: load.flood_waits.total })}</p>
+      <p className={`text-sm ${load.flood_waits.total ? 'text-destructive' : 'text-muted-foreground'}`}>
+        {t('guard.floodWaits', { n: load.flood_waits.total })}
+        {Object.entries(load.flood_waits.kinds ?? {}).map(([kind, n]) => (
+          <span key={kind} className="ml-3 text-xs">
+            {kindName(kind)} {n}
+          </span>
+        ))}
+      </p>
+      <GuardLimitsView load={load} stats={status.stats} />
+    </div>
+  )
+}
+
+function GuardLimitsView({ load, stats }: { load: GuardLoad; stats: GuardStats }) {
+  const rows = limitRows(load)
+  const alert = limitsAlert(stats)
+  const users = load.limits?.users ?? []
+  return (
+    <div className="grid gap-2">
+      <h3 className="fx-label">{t('guard.limits')}</h3>
+      {alert && (
+        <p role="status" className={`flex items-center gap-2 border px-3 py-2 text-sm ${alert.tone === 'fail' ? 'border-destructive bg-destructive/10 text-destructive' : 'border-warning bg-warning/10 text-warning'}`}>
+          <StatusLight ok={false} />
+          {t('guard.limitsRecent', { ids: alert.ids.map(limitName).join(', ') })}
+        </p>
+      )}
+      {rows.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t('guard.limitsNone')}</p>
+      ) : (
+        <ul className="grid gap-1 text-sm">
+          {rows.map((row) => (
+            <li key={row.id} className="flex flex-wrap gap-x-4">
+              <span className="w-64">{limitName(row.id)}</span>
+              <span className={`tabular-nums ${row.rejects ? 'text-destructive' : 'text-warning'}`}>{row.count}</span>
+              <span className="text-xs text-muted-foreground uppercase">{t(row.rejects ? 'guard.limitRejects' : 'guard.limitQueues')}</span>
+              {row.wait > 0 && <span className="text-xs text-muted-foreground">{t('guard.limitWait', { time: formatSpan(Math.round(row.wait)) })}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {users.length > 0 && (
+        <div className="grid gap-1">
+          <h4 className="text-xs text-muted-foreground uppercase">{t('guard.limitUsers')}</h4>
+          <ul className="grid gap-1 text-sm">
+            {users.map((user) => (
+              <li key={user.user_id} className="flex flex-wrap gap-x-3">
+                <span className="w-36 truncate">{user.login ?? '—'}</span>
+                <span className="tabular-nums">{user.count}</span>
+                <span className="text-xs text-muted-foreground">
+                  {Object.entries(user.limits)
+                    .map(([id, n]) => `${limitName(id)} ${n}`)
+                    .join(' · ')}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   )
 }
@@ -99,7 +158,16 @@ export function GuardBanner() {
   const { breaker } = guard.data
   return (
     <div role="alert" className="mb-6 grid gap-1 border border-destructive bg-destructive/10 px-4 py-3 text-sm text-destructive">
-      {alert.breaker && (
+      {alert.restricted && (
+        <p className="flex flex-wrap items-center gap-2 text-base">
+          <StatusLight ok={false} />
+          {t('guard.bannerRestricted', { kind: kindName(alert.restricted) })}
+          <a href={SAFETY_DOC} target="_blank" rel="noreferrer" className="fx-more text-sm">
+            {t('guard.restrictedMore')}
+          </a>
+        </p>
+      )}
+      {alert.breaker && !alert.restricted && (
         <p className="flex items-center gap-2">
           <StatusLight ok={false} />
           {t('guard.bannerBreaker', { reason: breaker.reason ?? '—', until: formatShortDate(breaker.until) })}
@@ -177,6 +245,7 @@ export function GuardSection({ root }: { root: boolean }) {
                     <span className="text-muted-foreground">{formatShortDate(flood.at)}</span>
                     <span>{formatSpan(flood.seconds)}</span>
                     <span>{className(flood.action)}</span>
+                    {flood.kind && flood.kind !== 'flood_wait' && <span className={flood.kind === 'peer_flood' || flood.kind === 'frozen' ? 'text-destructive' : ''}>{kindName(flood.kind)}</span>}
                     <span className="text-xs text-muted-foreground uppercase">{t(flood.background ? 'guard.background' : 'guard.interactive')}</span>
                   </li>
                 ))}

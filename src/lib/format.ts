@@ -31,6 +31,17 @@ export function formatShortDate(iso: string | null | undefined): string {
   return format.format(new Date(iso))
 }
 
+const clocks = new Map<string, Intl.DateTimeFormat>()
+
+export function formatUntil(iso: string, now = Date.now()): string {
+  const date = new Date(iso)
+  if (date.toDateString() !== new Date(now).toDateString()) return formatShortDate(iso)
+  const lang = getLang()
+  let format = clocks.get(lang)
+  if (!format) clocks.set(lang, (format = new Intl.DateTimeFormat(lang, { hour: '2-digit', minute: '2-digit' })))
+  return format.format(date)
+}
+
 export function formatDuration(seconds: number | null | undefined): string {
   if (seconds == null) return '—'
   const s = Math.round(seconds)
