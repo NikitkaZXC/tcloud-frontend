@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from './api'
 import { setLang } from './i18n'
 import type { Task } from './types'
-import { capTasks, forgetTask, isPending, pollInterval, REFRESH_MS, refreshFolders, reportTask, taskFolders, taskFraction, taskLoader, trackTask, waitingText, waitNotice, warningText } from './tasks'
+import { capTasks, clearNeedsConfirm, clearTasksUrl, forgetTask, isPending, pollInterval, REFRESH_MS, refreshFolders, reportTask, taskFolders, taskFraction, taskLoader, trackTask, waitingText, waitNotice, warningText } from './tasks'
 
 describe('task progress', () => {
   it('reads the backend percent as a fraction', () => {
@@ -158,5 +158,15 @@ describe('stored task ids', () => {
     expect(tasks.isPending('a')).toBe(true)
     expect(tasks.isPending('b')).toBe(false)
     localStorage.clear()
+  })
+})
+
+describe('clearing tasks', () => {
+  it('builds repeated status params and asks only for archives or all users', () => {
+    expect(clearTasksUrl('failed', false)).toBe('/tasks?status=failed')
+    expect(clearTasksUrl('finished', true)).toBe('/tasks?status=failed&status=cancelled&status=done&all_users=true')
+    expect(clearNeedsConfirm('cancelled', false)).toBe(false)
+    expect(clearNeedsConfirm('cancelled', true)).toBe(true)
+    expect(clearNeedsConfirm('finished', false)).toBe(true)
   })
 })

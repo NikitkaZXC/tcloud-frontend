@@ -1,11 +1,14 @@
+import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { DownloadIcon, RotateCcwIcon, XIcon } from 'lucide-react'
+import { ChevronDownIcon, DownloadIcon, RotateCcwIcon, XIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { Link } from 'react-router'
+import { Confirm } from '@/components/confirm'
 import { PageTitle } from '@/components/fx'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Progress } from '@/components/ui/progress'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useAction } from '@/hooks/use-action'
@@ -17,10 +20,10 @@ import { filesCount, formatBytes, formatDate, formatDuration, formatShortDate, p
 import { markRead } from '@/lib/reads'
 import { useStorages } from '@/hooks/use-storages'
 import { taskTitle } from '@/lib/names'
-import { forgetTask, forgetTasks, stageLabel, statusLabel, TASK_STATUS, taskFraction, trackTask, useTrackedTasks, waitingText, waitNotice, warningText } from '@/lib/tasks'
+import { type ClearKind, clearNeedsConfirm, clearTasksUrl, forgetTask, forgetTasks, stageLabel, statusLabel, TASK_STATUS, taskFraction, trackTask, useTrackedTasks, waitingText, waitNotice, warningText } from '@/lib/tasks'
 import { isMeasured, stepText } from '@/lib/steps'
 import { settingsError, type TasksFilter, updateSettings, useSettings, visibleTasks } from '@/lib/settings'
-import type { Priority, Task } from '@/lib/types'
+import type { Priority, Task, TasksDeleteResponse } from '@/lib/types'
 
 const FILTERS: [TasksFilter, Key][] = [
   ['all', 'tasks.filterAll'],
@@ -40,11 +43,14 @@ export function TasksPage() {
     <div className="grid gap-4">
       <div className="flex items-center justify-between gap-2">
         <PageTitle text={t('nav.tasks')} />
-        {finished.length > 0 && (
-          <Button variant="outline" onClick={() => forgetTasks(finished)}>
-            {t('tasks.clearFinished')}
-          </Button>
-        )}
+        <div className="flex gap-2">
+          {finished.length > 0 && (
+            <Button variant="outline" onClick={() => forgetTasks(finished)}>
+              {t('tasks.clearFinished')}
+            </Button>
+          )}
+          <ClearTasks />
+        </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">{t('tasks.hint')}</p>
@@ -62,6 +68,58 @@ export function TasksPage() {
         <TaskCard key={task.id} task={task} />
       ))}
     </div>
+  )
+}
+
+const CLEAR_ITEMS: [ClearKind, Key][] = [
+  ['failed', 'tasks.clearFailed'],
+  ['cancelled', 'tasks.clearCancelled'],
+  ['finished', 'tasks.clearFinishedAll'],
+]
+
+export function ClearTasks() {
+  const root = useMe().data?.role === 'root'
+  const [allUsers, setAllUsers] = useState(false)
+  const [asking, setAsking] = useState<ClearKind | null>(null)
+  const clear = useAction((kind: ClearKind) => api.del<TasksDeleteResponse>(clearTasksUrl(kind, root && allUsers)), {
+    invalidate: [['task'], ['task-counts'], ['batch']],
+    onSuccess: (result) => toast.success(t('tasks.clearDone', { n: result.deleted })),
+  })
+  const label = (kind: ClearKind) => t(CLEAR_ITEMS.find(([k]) => k === kind)![1])
+  const pick = (kind: ClearKind) => (clearNeedsConfirm(kind, root && allUsers) ? setAsking(kind) : clear.mutate(kind))
+  const hints = asking && [asking === 'finished' && t('tasks.clearHintArchives'), root && allUsers && t('tasks.clearHintAllUsers')].filter(Boolean).join(' ')
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="outline" disabled={clear.isPending}>
+            {t('tasks.clear')} <ChevronDownIcon />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {CLEAR_ITEMS.map(([kind, key]) => (
+            <DropdownMenuItem key={kind} variant={kind === 'finished' ? 'destructive' : 'default'} onSelect={() => pick(kind)}>
+              {t(key)}
+            </DropdownMenuItem>
+          ))}
+          {root && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuCheckboxItem checked={allUsers} onCheckedChange={(v) => setAllUsers(v === true)} onSelect={(event) => event.preventDefault()}>
+                {t('tasks.clearAllUsers')}
+              </DropdownMenuCheckboxItem>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <Confirm
+        title={t('tasks.clearQ', { what: asking ? label(asking).toLowerCase() : '' })}
+        description={hints || undefined}
+        open={asking != null}
+        onOpenChange={(open) => !open && setAsking(null)}
+        onConfirm={() => asking && clear.mutate(asking)}
+      />
+    </>
   )
 }
 

@@ -239,6 +239,10 @@ export interface TaskCounts {
   by_status: Partial<Record<TaskStatus, number>>
 }
 
+export interface TasksDeleteResponse {
+  deleted: number
+}
+
 export interface TaskList {
   items: Task[]
   summary: TaskCounts & { bytes_done: number; bytes_total: number; finished: number; progress: number | null }

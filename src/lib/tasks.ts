@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { ApiError } from './api'
 import { formatBytes, formatUntil, parentPath } from './format'
 import { DICTIONARIES, type Key, t } from './i18n'
-import type { Task, TaskWaiting, TaskWarning } from './types'
+import type { Task, TaskStatus, TaskWaiting, TaskWarning } from './types'
 
 export const TASK_STATUS: Record<string, { label: Key; variant: 'default' | 'secondary' | 'destructive' | 'outline' }> = {
   queued: { label: 'status.queued', variant: 'outline' },
@@ -155,6 +155,15 @@ export function claimTasks(user: string) {
 export function clearTasks() {
   write([], [])
 }
+
+export type ClearKind = 'failed' | 'cancelled' | 'finished'
+
+export const CLEAR_STATUSES: Record<ClearKind, TaskStatus[]> = { failed: ['failed'], cancelled: ['cancelled'], finished: ['failed', 'cancelled', 'done'] }
+
+export const clearTasksUrl = (kind: ClearKind, allUsers: boolean) =>
+  `/tasks?${[...CLEAR_STATUSES[kind].map((status) => `status=${status}`), ...(allUsers ? ['all_users=true'] : [])].join('&')}`
+
+export const clearNeedsConfirm = (kind: ClearKind, allUsers: boolean) => allUsers || kind === 'finished'
 
 export function forgetTasks(remove: string[]) {
   write(ids.filter((x) => !remove.includes(x)))
