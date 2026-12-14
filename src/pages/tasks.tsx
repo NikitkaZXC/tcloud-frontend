@@ -17,7 +17,7 @@ import { filesCount, formatBytes, formatDate, formatDuration, formatShortDate, p
 import { markRead } from '@/lib/reads'
 import { useStorages } from '@/hooks/use-storages'
 import { taskTitle } from '@/lib/names'
-import { forgetTask, forgetTasks, stageLabel, statusLabel, TASK_STATUS, taskFraction, trackTask, useTrackedTasks, waitingText, warningText } from '@/lib/tasks'
+import { forgetTask, forgetTasks, stageLabel, statusLabel, TASK_STATUS, taskFraction, trackTask, useTrackedTasks, waitingText, waitNotice, warningText } from '@/lib/tasks'
 import { isMeasured, stepText } from '@/lib/steps'
 import { settingsError, type TasksFilter, updateSettings, useSettings, visibleTasks } from '@/lib/settings'
 import type { Priority, Task } from '@/lib/types'
@@ -153,8 +153,12 @@ export function TaskCard({ task }: { task: Task }) {
           {task.queue_position != null && <span>{t('tasks.queuePosition', { n: task.queue_position })}</span>}
           {task.waiting && (
             <span>
-              {t('tasks.waiting', { reason: waitingText(task.waiting) })}
-              {task.waiting.seconds != null && ` (${t('tasks.seconds', { n: task.waiting.seconds })})`}
+              {waitNotice(task.waiting) ?? (
+                <>
+                  {t('tasks.waiting', { reason: waitingText(task.waiting) })}
+                  {task.waiting.seconds != null && ` (${t('tasks.seconds', { n: task.waiting.seconds })})`}
+                </>
+              )}
             </span>
           )}
           {task.archive && (

@@ -23,6 +23,8 @@ const config = {
   breaker_floods: 3,
   breaker_cooldown_seconds: 21600,
   daily_upload_gb: 50,
+  restricted_probe_seconds: 21600,
+  restricted_max_probe_seconds: 172800,
 }
 const load = (send: number, api: number) => ({
   actions: { send: { used: send, limit: 10, remaining: Math.max(10 - send, 0) }, delete: { used: 0, limit: 15, remaining: 15 } },
@@ -66,6 +68,42 @@ describe('telegram guard', () => {
     expect(screen.getByText('осталось 0')).toBeTruthy()
     expect(screen.getByText('FloodWait за окно: 2')).toBeTruthy()
     expect(screen.getByRole('button', { name: '30 мин' }).getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('lists our limits hit in the window with top users and a warning row', async () => {
+    const limited = {
+      ...tripped(),
+      stats: {
+        ...stats,
+        windows: {
+          ...stats.windows,
+          '1': { ...load(3, 3), limits: { total: 4, items: { pacing: { count: 2, wait_seconds: 65 }, daily_upload: { count: 2, wait_seconds: 0 } }, users: [{ user_id: 'u1', login: 'alice', count: 2, limits: { daily_upload: 2 } }] } },
+        },
+        limits_recent: { daily_upload: 2 },
+      },
+    }
+    stub('admin', limited)
+    renderApp(<GuardSection root={false} />)
+    expect(await screen.findByText('Наши лимиты')).toBeTruthy()
+    expect(screen.getByText('Темп запросов (ожидание слота)')).toBeTruthy()
+    expect(screen.getByText('ждали 1 мин 5 с')).toBeTruthy()
+    expect(screen.getByText('alice')).toBeTruthy()
+    const warning = screen.getByRole('status')
+    expect(warning.textContent).toContain('Дневной объём загрузок (50 ГБ)')
+    expect(warning.className).toContain('text-destructive')
+    fireEvent.click(screen.getByRole('button', { name: '30 мин' }))
+    expect(screen.getByText('Наши лимиты не срабатывали')).toBeTruthy()
+  })
+
+  it('shows a critical banner with advice when Telegram restricts the account', async () => {
+    stub('admin', { ...tripped(), breaker: { ...tripped().breaker, kind: 'peer_flood' }, restricted: { kind: 'peer_flood', action: 'send', at: new Date().toISOString(), probe_at: soon(), backoff: 21600, probes: 1 } } as ReturnType<typeof tripped>)
+    renderApp(<GuardBanner />)
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toContain('спам-ограничение (PEER_FLOOD)')
+    expect(alert.textContent).toContain('@SpamBot')
+    expect(alert.textContent).toContain('Следующая автоматическая проверка')
+    expect(alert.textContent).toContain('попытка 2')
+    expect(within(alert).getByRole('link', { name: 'Что делать' })).toBeTruthy()
   })
 
   it('shows the red banner for admins while the breaker is open', async () => {

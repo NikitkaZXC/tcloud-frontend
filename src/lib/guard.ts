@@ -1,4 +1,4 @@
-import type { GuardClass, GuardConfig, GuardOrigin, GuardStatus } from './types'
+import type { GuardClass, GuardConfig, GuardFloodKind, GuardLimitId, GuardLoad, GuardOrigin, GuardStats, GuardStatus } from './types'
 
 export const GUARD_POLL_MS = 5000
 
@@ -74,11 +74,45 @@ export function sparkPoints(series: number[], width: number, height: number): st
   return series.map((value, index) => `${+(index * step).toFixed(2)},${+(height - (value / top) * height).toFixed(2)}`).join(' ')
 }
 
-export function guardAlert(status: GuardStatus | undefined, now: number): { breaker: boolean; paused: GuardClass[]; wait: number } | null {
+export interface GuardAlert {
+  breaker: boolean
+  restricted: GuardFloodKind | null
+  paused: GuardClass[]
+  wait: number
+}
+
+export function guardAlert(status: GuardStatus | undefined, now: number): GuardAlert | null {
   if (!status) return null
   const rings = guardRings(status, now).filter((ring) => ring.paused > 0)
-  if (!status.breaker.open && !rings.length) return null
-  return { breaker: status.breaker.open, paused: rings.map((ring) => ring.id), wait: Math.max(0, ...rings.map((ring) => ring.paused)) }
+  const restricted = status.restricted?.kind ?? null
+  if (!status.breaker.open && !rings.length && !restricted) return null
+  return { breaker: status.breaker.open, restricted, paused: rings.map((ring) => ring.id), wait: Math.max(0, ...rings.map((ring) => ring.paused)) }
+}
+
+export const GUARD_LIMITS: GuardLimitId[] = ['pacing', 'send_quota', 'daily_upload', 'channel_create', 'download_slots', 'share_streams', 'webdav_uploads', 'torrents']
+
+const REJECTING = new Set<GuardLimitId>(['daily_upload', 'channel_create', 'download_slots', 'share_streams', 'webdav_uploads', 'torrents'])
+
+export interface LimitRow {
+  id: GuardLimitId
+  count: number
+  wait: number
+  rejects: boolean
+}
+
+export function limitRows(load: GuardLoad): LimitRow[] {
+  const items = load.limits?.items ?? {}
+  return GUARD_LIMITS.flatMap((id) => {
+    const item = items[id]
+    return item?.count ? [{ id, count: item.count, wait: item.wait_seconds, rejects: REJECTING.has(id) }] : []
+  })
+}
+
+export function limitsAlert(stats: GuardStats): { tone: 'busy' | 'fail'; ids: GuardLimitId[] } | null {
+  const recent = stats.limits_recent ?? {}
+  const ids = GUARD_LIMITS.filter((id) => (recent[id] ?? 0) > 0)
+  if (!ids.length) return null
+  return { tone: ids.some((id) => REJECTING.has(id)) ? 'fail' : 'busy', ids }
 }
 
 export interface GuardField {
@@ -104,6 +138,8 @@ export const GUARD_FIELDS: GuardField[] = [
   { key: 'breaker_seconds', min: 1, max: DAY },
   { key: 'breaker_floods', min: 1, max: 100 },
   { key: 'breaker_cooldown_seconds', min: 60, max: 7 * DAY },
+  { key: 'restricted_probe_seconds', min: 60, max: 7 * DAY },
+  { key: 'restricted_max_probe_seconds', min: 60, max: 30 * DAY },
 ]
 
 export function configPatch(config: GuardConfig, draft: Partial<Record<keyof GuardConfig, string>>): Partial<GuardConfig> {

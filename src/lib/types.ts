@@ -153,6 +153,7 @@ export interface TaskWaiting {
   code: string
   params: Record<string, string | number>
   seconds: number | null
+  until?: string | null
 }
 
 export interface TaskWarning {
@@ -553,14 +554,19 @@ export interface GuardAction {
 export interface GuardBreaker {
   open: boolean
   reason: string | null
+  kind?: GuardFloodKind | null
   since: string | null
   until: string | null
 }
+
+export type GuardFloodKind = 'flood_wait' | 'premium_wait' | 'slowmode_wait' | 'other_wait' | 'peer_flood' | 'frozen'
 
 export interface GuardFlood {
   at: string
   seconds: number
   action: string
+  kind?: GuardFloodKind
+  origin?: GuardOrigin | null
   background: boolean
   paused: string[]
 }
@@ -579,6 +585,8 @@ export interface GuardConfig {
   breaker_floods: number
   breaker_cooldown_seconds: number
   daily_upload_gb: number
+  restricted_probe_seconds: number
+  restricted_max_probe_seconds: number
 }
 
 export type GuardOrigin = 'api' | 'share' | 'webdav' | 'torrent' | 'upload' | 'archive' | 'previews' | 'trash' | 'other'
@@ -594,21 +602,49 @@ export interface GuardCounts {
   actions: Partial<Record<GuardClass, number>>
 }
 
+export type GuardLimitId = 'pacing' | 'send_quota' | 'daily_upload' | 'channel_create' | 'download_slots' | 'share_streams' | 'webdav_uploads' | 'torrents'
+
+export interface GuardLimitUser {
+  user_id: string
+  login: string | null
+  count: number
+  limits: Partial<Record<GuardLimitId, number>>
+}
+
+export interface GuardLimits {
+  total: number
+  items: Partial<Record<GuardLimitId, { count: number; wait_seconds: number }>>
+  users: GuardLimitUser[]
+}
+
 export interface GuardLoad {
   actions: Partial<Record<GuardClass, GuardUsage>>
   origins: Partial<Record<GuardOrigin, GuardCounts>>
-  flood_waits: GuardCounts
+  flood_waits: GuardCounts & { kinds?: Partial<Record<GuardFloodKind, number>> }
+  limits?: GuardLimits
 }
 
 export interface GuardStats {
   windows: Record<'1' | '30' | '60', GuardLoad>
   series: Partial<Record<GuardClass, number[]>>
+  limits_series?: number[]
+  limits_recent?: Partial<Record<GuardLimitId, number>>
+}
+
+export interface GuardRestricted {
+  kind: GuardFloodKind
+  action: string
+  at: string
+  probe_at?: string | null
+  backoff?: number | null
+  probes?: number
 }
 
 export interface GuardStatus {
   stats: GuardStats
   actions: Partial<Record<GuardClass, GuardAction>>
   breaker: GuardBreaker
+  restricted?: GuardRestricted | null
   floods: GuardFlood[]
   config: GuardConfig
 }

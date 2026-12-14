@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from './api'
 import { setLang } from './i18n'
 import type { Task } from './types'
-import { capTasks, forgetTask, isPending, pollInterval, REFRESH_MS, refreshFolders, reportTask, taskFolders, taskFraction, taskLoader, trackTask, waitingText, warningText } from './tasks'
+import { capTasks, forgetTask, isPending, pollInterval, REFRESH_MS, refreshFolders, reportTask, taskFolders, taskFraction, taskLoader, trackTask, waitingText, waitNotice, warningText } from './tasks'
 
 describe('task progress', () => {
   it('reads the backend percent as a fraction', () => {
@@ -91,8 +91,27 @@ describe('task codes', () => {
     expect(waitingText({ code: 'queue', params: { queue: 'uploads.telegram' }, reason: 'queue:uploads.telegram', seconds: null })).toBe('Telegram upload queue')
     expect(waitingText({ code: 'queue', params: { queue: 'other.queue' }, reason: 'queue:other.queue', seconds: null })).toBe('queue:other.queue')
     expect(waitingText({ code: 'flood_wait', params: {}, reason: 'flood', seconds: 30 })).toBe('Telegram pause (FloodWait)')
+    expect(waitingText({ code: 'send_quota', params: {}, reason: 'send_quota', seconds: 30 })).toBe('the Telegram send limit')
     setLang('ru')
     expect(warningText({ code: 'archive_files_deleted', params: { count: 5 }, message: 'x' })).toBe('5 выбранных файлов удалены до сборки архива')
+  })
+})
+
+describe('wait notices', () => {
+  it('tells until when Telegram or the send limit holds a task', () => {
+    setLang('en')
+    const now = new Date(2026, 11, 10, 9, 0).getTime()
+    const later = new Date(2026, 11, 10, 14, 5).toISOString()
+    expect(waitNotice({ code: 'flood_wait', params: {}, reason: 'flood_wait', seconds: 100, until: later }, now)).toBe('Telegram asked to wait until 02:05 PM')
+    expect(waitNotice({ code: 'send_quota', params: {}, reason: 'send_quota', seconds: 100, until: later }, now)).toBe('Telegram send limit: will be sent after 02:05 PM')
+    setLang('ru')
+    expect(waitNotice({ code: 'flood_wait', params: {}, reason: 'flood_wait', seconds: 100, until: later }, now)).toBe('Telegram попросил подождать до 14:05')
+    expect(waitNotice({ code: 'telegram_restricted', params: {}, reason: 'telegram_restricted', seconds: 100, until: later }, now)).toBe('Аккаунт Telegram ограничен — повторим автоматически в 14:05')
+    const tomorrow = new Date(2026, 11, 11, 8, 30).toISOString()
+    expect(waitNotice({ code: 'send_quota', params: {}, reason: 'send_quota', seconds: 100, until: tomorrow }, now)).toBe('Лимит отправки в Telegram: отправится после 11.12.2026, 08:30')
+    expect(waitNotice({ code: 'flood_wait', params: {}, reason: 'flood_wait', seconds: 30 }, now)).toBeNull()
+    expect(waitNotice({ code: 'queue', params: {}, reason: 'queue:x', seconds: null, until: later }, now)).toBeNull()
+    expect(waitNotice(null, now)).toBeNull()
   })
 })
 

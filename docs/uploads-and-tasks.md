@@ -279,6 +279,14 @@ is formatted by `formatBytes`, e.g. `too_big_to_scan`; `scan_skipped` uses `task
 `requested` or `disabled`). An unknown code (and `other`) is shown as the backend's English
 text (`reason` / `message`). The code table is in `tcloud-backend/docs/flows/uploads.md`.
 
+Waits with an end time (`waiting.until`) for `flood_wait`, `send_quota`, `telegram_paused` and `telegram_restricted`
+(«Аккаунт Telegram ограничен — повторим автоматически в HH:MM») get a full sentence from
+`waitNotice` (`taskWaiting.until.<code>`, time by `formatUntil`: `HH:MM` today, short date otherwise): «Telegram попросил
+подождать до 14:05», «Лимит отправки в Telegram: отправится после 14:05», «Защита Telegram на паузе до …». It goes first in
+the task row meta of the uploads panel (before «На сервере — вкладку можно закрыть») and replaces the generic «ждёт: …» on
+`/tasks`. Over the per-user send quota (15 files a minute, 1000 a day) uploads are never rejected: the server accepts the
+file and sends it later in order, so `send_quota_exceeded` no longer exists (removed from `QUOTA_CODES` and the error keys).
+
 ### Torrents
 
 Backend flow: `tcloud-backend/docs/flows/torrents.md`. Entry point: "Torrent…" in the "Upload" menu of the folder toolbar opens
