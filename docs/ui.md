@@ -107,6 +107,13 @@ center holds the logo (`favicon.svg`, 22 %, `excavate`, error correction `H`), a
   on the server) adds "On the server — you can close the tab" to its row; only items still sending keep the close
   warning. The upload state is
   module-global (`lib/upload.ts`, `lib/tasks.ts`), so navigating between folders never cancels an upload.
+- **Clearing tasks** (`/tasks`, `ClearTasks` in `pages/tasks.tsx`): "Clear finished" only forgets finished tasks in
+  this browser; the "Clear" menu deletes them on the server with `DELETE /api/tasks?status=…` (repeated `status`,
+  `clearTasksUrl` in `lib/tasks.ts`): "Failed" (`failed`), "Cancelled" (`cancelled`), "All finished"
+  (`failed`+`cancelled`+`done`, also removes ready archives, so it goes through `Confirm`). Root also gets an "All
+  users" checkbox in the same menu (`all_users=true`, every item then confirms; `403` surfaces for others). Success →
+  toast with `deleted`, invalidates `task`, `task-counts` and `batch`; deleted tracked ids come back as 404 and
+  `TaskWatcher` forgets them. Errors via `useAction` (`422`/`403` mapped by `errorMessage`, `429` by the shared toast).
 - **Command palette** (`Ctrl/Cmd+K` or a button, `components/command-palette.tsx`): pages, storages, subfolders of the
   current listing (from the cache), file and folder search through the API, and folder actions (upload files/folder/by
   URL, new folder, archive) via the `tcloud:folder-action` window event (`src/lib/commands.ts`). `combobox` +
