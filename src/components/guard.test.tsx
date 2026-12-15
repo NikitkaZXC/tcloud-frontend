@@ -57,7 +57,8 @@ describe('telegram guard', () => {
     stub('admin')
     renderApp(<GuardSection root={false} />)
     expect(await screen.findByText('3 из 10')).toBeTruthy()
-    expect(screen.getByText('осталось 7')).toBeTruthy()
+    expect(screen.getByText('осталось 15')).toBeTruthy()
+    expect(screen.getByText(/^пауза /).className).toContain('text-destructive')
     expect(screen.getByText('Откуда запросы')).toBeTruthy()
     expect(screen.getByText('сетевые диски')).toBeTruthy()
     expect(screen.getByRole('img', { name: 'за 60 мин: 60' })).toBeTruthy()
@@ -65,7 +66,6 @@ describe('telegram guard', () => {
     fireEvent.click(screen.getByRole('button', { name: '30 мин' }))
     const used = screen.getByText('10 из 10')
     expect(used.className).toContain('text-destructive')
-    expect(screen.getByText('осталось 0')).toBeTruthy()
     expect(screen.getByText('FloodWait за окно: 2')).toBeTruthy()
     expect(screen.getByRole('button', { name: '30 мин' }).getAttribute('aria-pressed')).toBe('true')
   })
@@ -121,7 +121,7 @@ describe('telegram guard', () => {
     expect(fetch.mock.calls.some(([url]) => url === '/api/telegram/guard')).toBe(false)
   })
 
-  it('shows rings, the breaker and floods, and resumes after confirm', async () => {
+  it('shows the breaker and floods, and resumes after confirm', async () => {
     const fetch = stub('root')
     renderApp(<GuardSection root />)
     expect(await screen.findByText(/сработал: flood wait/)).toBeTruthy()

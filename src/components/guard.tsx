@@ -3,7 +3,7 @@ import { PlayIcon } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { toast } from 'sonner'
 import { Confirm } from '@/components/confirm'
-import { Ring, Section, StatusLight } from '@/components/fx'
+import { Section, StatusLight } from '@/components/fx'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Progress } from '@/components/ui/progress'
@@ -13,7 +13,7 @@ import { GUARD_KEY, useGuard } from '@/hooks/use-guard'
 import { isAdmin, useMe } from '@/hooks/use-me'
 import { api, errorMessage } from '@/lib/api'
 import { formatShortDate, formatSpan } from '@/lib/format'
-import { configPatch, GUARD_FIELDS, GUARD_ORIGINS, GUARD_WINDOWS, guardAlert, guardRings, type GuardRing, type GuardWindow, limitRows, limitsAlert, type LoadTone, loadRows, SAFETY_DOC, sparkPoints } from '@/lib/guard'
+import { configPatch, GUARD_FIELDS, GUARD_ORIGINS, GUARD_WINDOWS, guardAlert, type GuardWindow, limitRows, limitsAlert, type LoadRow, type LoadTone, loadRows, SAFETY_DOC, sparkPoints } from '@/lib/guard'
 import { type Key, t } from '@/lib/i18n'
 import type { GuardConfig, GuardLoad, GuardStats, GuardStatus } from '@/lib/types'
 
@@ -21,17 +21,18 @@ const className = (id: string) => t(`guard.class.${id}` as Key)
 const kindName = (id: string) => t(`guard.kind.${id}` as Key)
 const limitName = (id: string) => t(`guard.limit.${id}` as Key)
 
-function caption(ring: GuardRing) {
-  if (ring.unpaced) return t('guard.unpaced')
-  return t(ring.id === 'create' ? 'guard.perDay' : ring.id === 'download' ? 'guard.slots' : 'guard.perMinute', { n: ring.limit })
-}
-
 const BAR: Record<LoadTone, string> = {
   ok: '[&_[data-slot=progress-indicator]]:bg-success',
   busy: '[&_[data-slot=progress-indicator]]:bg-warning',
   fail: '[&_[data-slot=progress-indicator]]:bg-destructive',
 }
 const TEXT: Record<LoadTone, string> = { ok: 'text-success', busy: 'text-warning', fail: 'text-destructive' }
+
+function rowNote(row: LoadRow): [string, string] {
+  if (row.paused) return [t('guard.paused', { time: formatSpan(row.paused) }), TEXT.fail]
+  if (row.slow) return [t('guard.slow', { time: formatSpan(row.slow) }), TEXT.busy]
+  return [row.remaining != null ? t('guard.left', { n: row.remaining }) : t('guard.unpaced'), 'text-muted-foreground']
+}
 
 function Sparkline({ series, tone, label }: { series: number[]; tone: LoadTone; label: string }) {
   return (
@@ -41,7 +42,7 @@ function Sparkline({ series, tone, label }: { series: number[]; tone: LoadTone; 
   )
 }
 
-function GuardLoadView({ status }: { status: GuardStatus }) {
+function GuardLoadView({ status, now }: { status: GuardStatus; now: number }) {
   const [span, setSpan] = useState<GuardWindow>('1')
   const load = status.stats.windows[span]
   return (
@@ -55,15 +56,18 @@ function GuardLoadView({ status }: { status: GuardStatus }) {
         ))}
       </div>
       <ul className="grid gap-2 text-sm">
-        {loadRows(status, span).map((row) => (
-          <li key={row.id} className="fx-dotted flex flex-wrap items-center gap-x-4 gap-y-1 border-b pb-2">
-            <span className="w-24 shrink-0">{className(row.id)}</span>
-            {row.limit ? <Progress value={Math.min(row.ratio, 1) * 100} aria-label={className(row.id)} className={`h-2 min-w-24 flex-1 rounded-none ${BAR[row.tone]}`} /> : <span className="min-w-24 flex-1" />}
-            <span className={`w-28 tabular-nums ${row.limit ? TEXT[row.tone] : ''}`}>{row.limit ? t('guard.usedOf', { used: row.used, limit: row.limit }) : `${row.used} · ${t('guard.unpaced')}`}</span>
-            <span className="w-28 text-xs text-muted-foreground tabular-nums">{row.remaining != null && t('guard.left', { n: row.remaining })}</span>
-            <Sparkline series={row.series} tone={row.tone} label={t('guard.spark', { n: row.series.reduce((sum, value) => sum + value, 0) })} />
-          </li>
-        ))}
+        {loadRows(status, span, now).map((row) => {
+          const [note, tone] = rowNote(row)
+          return (
+            <li key={row.id} className="fx-dotted flex flex-wrap items-center gap-x-4 gap-y-1 border-b pb-2">
+              <span className="w-28 shrink-0">{className(row.id)}</span>
+              {row.limit ? <Progress value={Math.min(row.ratio, 1) * 100} aria-label={className(row.id)} className={`h-2 min-w-24 flex-1 rounded-none ${BAR[row.tone]}`} /> : <span className="min-w-24 flex-1" />}
+              <span className={`w-[16ch] shrink-0 whitespace-nowrap tabular-nums ${row.limit ? TEXT[row.tone] : ''}`}>{row.limit ? t('guard.usedOf', { used: row.used, limit: row.limit }) : row.used}</span>
+              <span className={`w-36 shrink-0 whitespace-nowrap text-xs tabular-nums ${tone}`}>{note}</span>
+              <Sparkline series={row.series} tone={row.tone} label={t('guard.spark', { n: row.series.reduce((sum, value) => sum + value, 0) })} />
+            </li>
+          )
+        })}
       </ul>
       <div className="grid gap-2">
         <h3 className="fx-label">{t('guard.origins')}</h3>
@@ -200,27 +204,7 @@ export function GuardSection({ root }: { root: boolean }) {
       {guard.error && <p className="text-sm text-destructive">{errorMessage(guard.error)}</p>}
       {status && breaker && (
         <>
-          <ul className="flex flex-wrap justify-center gap-x-6 gap-y-5 sm:justify-start">
-            {guardRings(status, now).map((ring) => (
-              <li key={ring.id}>
-                <Ring
-                  size="sm"
-                  value={ring.value}
-                  center={ring.unpaced ? '∞' : Math.round(ring.current)}
-                  label={className(ring.id)}
-                  caption={
-                    <>
-                      {caption(ring)}
-                      {ring.paused > 0 && <span className="block text-destructive">{t('guard.paused', { time: formatSpan(ring.paused) })}</span>}
-                      {!ring.paused && ring.slow > 0 && <span className="block">{t('guard.slow', { time: formatSpan(ring.slow) })}</span>}
-                    </>
-                  }
-                  tone={ring.paused ? 'fail' : ring.slow ? 'busy' : 'ok'}
-                />
-              </li>
-            ))}
-          </ul>
-          {status.stats && <GuardLoadView status={status} />}
+          {status.stats && <GuardLoadView status={status} now={now} />}
           <div className="fx-dotted flex flex-wrap items-center gap-3 border-t pt-5 text-sm">
             <StatusLight ok={!breaker.open} />
             <span className="fx-label">{t('guard.breaker')}</span>

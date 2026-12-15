@@ -292,17 +292,17 @@ already returns.
   A failure is a blinking red lamp (no blinking without animations) and "✗ no signal 40 s" / "✗ failing". In a narrow
   container the metric goes under the name (container queries). The same rack is on `/telegram`.
 - **Telegram** (`telegram`): admin/root only, the account-wide Telegram guard (`GET /api/telegram/guard`, polled every
-  5 s, `lib/guard.ts`, `components/guard.tsx`). A ring per class (`guardRings`): send/delete/edit/read show `effective`
-  against `limit` per minute (half during slow mode; `read` with limit 0 is "∞, not limited"), channels `used` of the
-  daily limit, downloads `active` of the slots; the LED is red with a "paused 1 min 30 s" countdown while
-  `paused_until` is ahead, amber with "slow …" during `slow_until`. Breaker row: red LED + "tripped: reason" + since/until
-  or "normal"; root gets "Resume" (`Confirm`, `POST /api/telegram/guard/resume`; Telegram's own pauses stay). Last 10
+  5 s, `lib/guard.ts`, `components/guard.tsx`). No per-class rings: the load rows below carry the same numbers.
+  Breaker row: red LED + "tripped: reason" + since/until or "normal"; root gets "Resume" (`Confirm`, `POST /api/telegram/guard/resume`; Telegram's own pauses stay). Last 10
   FloodWaits: time, wait, class, kind when not a plain FloodWait (`guard.kind.*`: non-Premium speed limit, slow mode,
   other wait; spam restriction / frozen in red), background/request.
   Load section («Нагрузка», `GuardLoadView`, from `stats` of the same response, no extra request): a 1 / 30 / 60 min
   switch (`aria-pressed` buttons, default 1 min); per class a row (`loadRows`) with a bar and "used of limit" colored by
-  load (`loadTone`: green < 60 %, amber < 90 %, red ≥ 90 %), "N left" and a 60-minute sparkline (`sparkPoints`, inline
-  SVG). Paced classes use the window's `used`/`limit`/`remaining` (limit = effective rate × minutes); `read` without a
+  load (`loadTone`: green < 60 %, amber < 90 %, red ≥ 90 %), a note and a 60-minute sparkline (`sparkPoints`, inline
+  SVG). The note is a red "paused 1 min 30 s" countdown while `paused_until` is ahead, amber "slow …" during
+  `slow_until`, else "N left" ("not limited" for `read` without a limit). Every cell has a fixed width and never wraps
+  (`whitespace-nowrap`, "used of limit" is `16ch` wide, enough for 360000 of 360000), so switching windows never moves
+  the rows. Paced classes use the window's `used`/`limit`/`remaining` (limit = effective rate × minutes); `read` without a
   limit shows the count only; channels show the 24 h budget (`actions.create.used/limit`) and downloads the active slots
   (`actions.download.active/limit`). Below: «Откуда запросы» — calls per origin in the window (API, public links,
   network drives, torrents, uploads, archives, previews, trash purge, other) with a per-class split, and the FloodWait

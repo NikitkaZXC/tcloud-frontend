@@ -10,27 +10,6 @@ export function secondsLeft(iso: string | null | undefined, now: number): number
   return iso ? Math.max(Math.ceil((Date.parse(iso) - now) / 1000), 0) : 0
 }
 
-export interface GuardRing {
-  id: GuardClass
-  value: number
-  current: number
-  limit: number
-  unpaced: boolean
-  paused: number
-  slow: number
-}
-
-export function guardRings(status: GuardStatus, now: number): GuardRing[] {
-  return GUARD_CLASSES.flatMap((id) => {
-    const action = status.actions[id]
-    if (!action) return []
-    const limit = action.limit ?? 0
-    const current = id === 'create' ? (action.used ?? 0) : id === 'download' ? (action.active ?? 0) : (action.effective ?? limit)
-    const unpaced = id === 'read' && limit === 0
-    return [{ id, value: unpaced ? 1 : limit ? current / limit : 0, current, limit, unpaced, paused: secondsLeft(action.paused_until, now), slow: secondsLeft(action.slow_until, now) }]
-  })
-}
-
 export const GUARD_WINDOWS = ['1', '30', '60'] as const
 
 export type GuardWindow = (typeof GUARD_WINDOWS)[number]
@@ -51,9 +30,11 @@ export interface LoadRow {
   ratio: number
   tone: LoadTone
   series: number[]
+  paused: number
+  slow: number
 }
 
-export function loadRows(status: GuardStatus, window: GuardWindow): LoadRow[] {
+export function loadRows(status: GuardStatus, window: GuardWindow, now: number): LoadRow[] {
   const load = status.stats.windows[window]
   return GUARD_CLASSES.flatMap((id) => {
     const action = status.actions[id]
@@ -64,7 +45,7 @@ export function loadRows(status: GuardStatus, window: GuardWindow): LoadRow[] {
     const limit = budget == null ? usage.limit : action.limit
     const remaining = budget == null ? usage.remaining : Math.max((limit ?? 0) - used, 0)
     const ratio = limit ? used / limit : 0
-    return [{ id, used, limit, remaining, ratio, tone: loadTone(ratio), series: status.stats.series[id] ?? [] }]
+    return [{ id, used, limit, remaining, ratio, tone: loadTone(ratio), series: status.stats.series[id] ?? [], paused: secondsLeft(action.paused_until, now), slow: secondsLeft(action.slow_until, now) }]
   })
 }
 
@@ -83,10 +64,10 @@ export interface GuardAlert {
 
 export function guardAlert(status: GuardStatus | undefined, now: number): GuardAlert | null {
   if (!status) return null
-  const rings = guardRings(status, now).filter((ring) => ring.paused > 0)
+  const waits = GUARD_CLASSES.map((id) => [id, secondsLeft(status.actions[id]?.paused_until, now)] as const).filter(([, seconds]) => seconds > 0)
   const restricted = status.restricted?.kind ?? null
-  if (!status.breaker.open && !rings.length && !restricted) return null
-  return { breaker: status.breaker.open, restricted, paused: rings.map((ring) => ring.id), wait: Math.max(0, ...rings.map((ring) => ring.paused)) }
+  if (!status.breaker.open && !waits.length && !restricted) return null
+  return { breaker: status.breaker.open, restricted, paused: waits.map(([id]) => id), wait: Math.max(0, ...waits.map(([, seconds]) => seconds)) }
 }
 
 export const GUARD_LIMITS: GuardLimitId[] = ['pacing', 'send_quota', 'daily_upload', 'channel_create', 'download_slots', 'share_streams', 'webdav_uploads', 'torrents']

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { configPatch, guardAlert, guardRings, limitRows, limitsAlert, loadRows, loadTone, secondsLeft, sparkPoints } from './guard'
+import { configPatch, guardAlert, limitRows, limitsAlert, loadRows, loadTone, secondsLeft, sparkPoints } from './guard'
 import type { GuardAction, GuardConfig, GuardLoad, GuardStatus } from './types'
 
 const NOW = Date.parse('2026-12-10T12:00:00Z')
@@ -53,27 +53,18 @@ describe('guard', () => {
     expect(secondsLeft(null, NOW)).toBe(0)
   })
 
-  it('builds rings per class in a fixed order', () => {
-    const rings = guardRings(status(), NOW)
-    expect(rings.map((ring) => ring.id)).toEqual(['send', 'read', 'create', 'download'])
-    expect(rings[0]).toMatchObject({ value: 0.5, current: 10, limit: 20, paused: 90, slow: 700 })
-    expect(rings[1]).toMatchObject({ unpaced: true, value: 1 })
-    expect(rings[2]).toMatchObject({ value: 0.2, current: 2 })
-    expect(rings[3]).toMatchObject({ value: 3 / 8, current: 3, slow: 0 })
-  })
-
   it('colors load green, amber, red', () => {
     expect([0, 0.59, 0.6, 0.89, 0.9, 2].map(loadTone)).toEqual(['ok', 'ok', 'busy', 'busy', 'fail', 'fail'])
   })
 
   it('builds load rows for the chosen window with budgets for create and download', () => {
-    const rows = loadRows(status(), '1')
+    const rows = loadRows(status(), '1', NOW)
     expect(rows.map((row) => row.id)).toEqual(['send', 'read', 'create', 'download'])
-    expect(rows[0]).toMatchObject({ used: 7, limit: 10, remaining: 3, ratio: 0.7, tone: 'busy', series: [0, 2, 4] })
+    expect(rows[0]).toMatchObject({ used: 7, limit: 10, remaining: 3, ratio: 0.7, tone: 'busy', series: [0, 2, 4], paused: 90, slow: 700 })
     expect(rows[1]).toMatchObject({ used: 40, limit: null, remaining: null, ratio: 0, tone: 'ok', series: [] })
     expect(rows[2]).toMatchObject({ used: 2, limit: 10, remaining: 8 })
-    expect(rows[3]).toMatchObject({ used: 3, limit: 8, remaining: 5 })
-    expect(loadRows(status(), '30')[0]).toMatchObject({ used: 12, remaining: 0, tone: 'fail' })
+    expect(rows[3]).toMatchObject({ used: 3, limit: 8, remaining: 5, paused: 0, slow: 0 })
+    expect(loadRows(status(), '30', NOW)[0]).toMatchObject({ used: 12, remaining: 0, tone: 'fail' })
   })
 
   it('scales the sparkline to its tallest minute', () => {
