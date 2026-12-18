@@ -606,33 +606,15 @@ export interface GuardCounts {
   actions: Partial<Record<GuardClass, number>>
 }
 
-export type GuardLimitId = 'pacing' | 'send_quota' | 'daily_upload' | 'channel_create' | 'download_slots' | 'share_streams' | 'webdav_uploads' | 'torrents'
-
-export interface GuardLimitUser {
-  user_id: string
-  login: string | null
-  count: number
-  limits: Partial<Record<GuardLimitId, number>>
-}
-
-export interface GuardLimits {
-  total: number
-  items: Partial<Record<GuardLimitId, { count: number; wait_seconds: number }>>
-  users: GuardLimitUser[]
-}
-
 export interface GuardLoad {
   actions: Partial<Record<GuardClass, GuardUsage>>
   origins: Partial<Record<GuardOrigin, GuardCounts>>
   flood_waits: GuardCounts & { kinds?: Partial<Record<GuardFloodKind, number>> }
-  limits?: GuardLimits
 }
 
 export interface GuardStats {
   windows: Record<'1' | '30' | '60', GuardLoad>
   series: Partial<Record<GuardClass, number[]>>
-  limits_series?: number[]
-  limits_recent?: Partial<Record<GuardLimitId, number>>
 }
 
 export interface GuardRestricted {
