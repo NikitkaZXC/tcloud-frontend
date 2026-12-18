@@ -394,7 +394,7 @@ meanwhile). Passwords of new or changed links take 8–256 characters (`minLengt
   `?file_id=`. Each row: label, mode, expiry, password yes/no, uploaded/limit, per-file cap,
   creator; edit (inline form → `PATCH /api/shares/{id}`: label, new password or «Remove password», expiry, the limits of
   the link's mode; empty field = `null` = no limit) and revoke (confirm → `DELETE`).
-- **New link**: mode View / Upload only / View + upload (`MODES`; a file link is view only), label, password, expiry
+- **New link**: mode View / Upload / View and upload (`MODES`; a file link is view only), label, password, expiry
   (`datetime-local`, sent as UTC ISO), max file size and total upload limit in MB (upload
   modes). `POST /api/shares` returns the token once: the dialog shows `${location.origin}/s/<token>` in a read-only
   field with «Copy» and a note that it will not be shown again. The token lives only in that component's state and is
@@ -468,7 +468,7 @@ and every call uses `request(..., {retry: false})` so a visitor's own session is
   uses the same progress/download flow, clearing the selection once the archive is accepted; exactly one selected file
   downloads directly (`publicDownload`), no archive. The selection is stored with its `path`, so opening another
   folder drops it.
-- Upload (View + upload: into the current folder; Upload only: drop zone and nothing else, with an antivirus note):
+- Upload (View and upload: into the current folder; Upload: drop zone and nothing else, with an antivirus note):
   drop zone + file picker, one raw `POST …/uploads?name=&path=` at a time over XHR (`publicUpload`, progress, no
   refresh on 401). Before sending, `uploadProblem` checks each file against `max_file_size` and `upload_bytes_left`
   minus the bytes already accepted on this page; server errors (`413 too_large` / `share_quota_exceeded`, `429`,

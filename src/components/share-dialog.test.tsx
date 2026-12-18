@@ -51,7 +51,8 @@ describe('ShareDialog', () => {
     const user = userEvent.setup()
     await user.click(screen.getByText('open'))
     expect(await screen.findByText('Ссылок нет')).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: 'Только загрузка' }))
+    expect(within(screen.getByRole('group', { name: 'Режим' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Просмотр', 'Загрузка', 'Просмотр и загрузка'])
+    await user.click(within(screen.getByRole('group', { name: 'Режим' })).getByRole('button', { name: 'Загрузка' }))
     await user.type(screen.getByLabelText('Название (необязательно)'), 'inbox')
     await user.click(screen.getByRole('button', { name: 'Создать ссылку' }))
     const status = await screen.findByRole('status')
@@ -84,7 +85,7 @@ describe('ShareDialog', () => {
     const user = userEvent.setup()
     await user.click(screen.getByText('open'))
     expect(await screen.findByText('Ссылка на файл — только просмотр')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Только загрузка' })).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Режим' })).toBeNull()
     expect(screen.queryByLabelText('Логин пользователя')).toBeNull()
   })
 

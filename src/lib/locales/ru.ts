@@ -772,7 +772,7 @@ export const ru = {
   'shares.create': 'Создать ссылку',
   'shares.mode': 'Режим',
   'shares.modeView': 'Просмотр',
-  'shares.modeUpload': 'Только загрузка',
+  'shares.modeUpload': 'Загрузка',
   'shares.modeBoth': 'Просмотр и загрузка',
   'shares.fileViewOnly': 'Ссылка на файл — только просмотр',
   'shares.label': 'Название (необязательно)',
