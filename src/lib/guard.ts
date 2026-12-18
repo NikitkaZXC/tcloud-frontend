@@ -1,4 +1,4 @@
-import type { GuardClass, GuardConfig, GuardFloodKind, GuardLimitId, GuardLoad, GuardOrigin, GuardStats, GuardStatus } from './types'
+import type { GuardClass, GuardConfig, GuardFloodKind, GuardOrigin, GuardStatus } from './types'
 
 export const GUARD_POLL_MS = 5000
 
@@ -68,32 +68,6 @@ export function guardAlert(status: GuardStatus | undefined, now: number): GuardA
   const restricted = status.restricted?.kind ?? null
   if (!status.breaker.open && !waits.length && !restricted) return null
   return { breaker: status.breaker.open, restricted, paused: waits.map(([id]) => id), wait: Math.max(0, ...waits.map(([, seconds]) => seconds)) }
-}
-
-export const GUARD_LIMITS: GuardLimitId[] = ['pacing', 'send_quota', 'daily_upload', 'channel_create', 'download_slots', 'share_streams', 'webdav_uploads', 'torrents']
-
-const REJECTING = new Set<GuardLimitId>(['daily_upload', 'channel_create', 'download_slots', 'share_streams', 'webdav_uploads', 'torrents'])
-
-export interface LimitRow {
-  id: GuardLimitId
-  count: number
-  wait: number
-  rejects: boolean
-}
-
-export function limitRows(load: GuardLoad): LimitRow[] {
-  const items = load.limits?.items ?? {}
-  return GUARD_LIMITS.flatMap((id) => {
-    const item = items[id]
-    return item?.count ? [{ id, count: item.count, wait: item.wait_seconds, rejects: REJECTING.has(id) }] : []
-  })
-}
-
-export function limitsAlert(stats: GuardStats): { tone: 'busy' | 'fail'; ids: GuardLimitId[] } | null {
-  const recent = stats.limits_recent ?? {}
-  const ids = GUARD_LIMITS.filter((id) => (recent[id] ?? 0) > 0)
-  if (!ids.length) return null
-  return { tone: ids.some((id) => REJECTING.has(id)) ? 'fail' : 'busy', ids }
 }
 
 export interface GuardField {

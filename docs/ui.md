@@ -307,12 +307,6 @@ already returns.
   (`actions.download.active/limit`). Below: «Откуда запросы» — calls per origin in the window (API, public links,
   network drives, torrents, uploads, archives, previews, trash purge, other) with a per-class split, and the FloodWait
   count of the window with a split by kind (`flood_waits.kinds`).
-  «Наши лимиты» (`GuardLimitsView`): which of tcloud's own limits were hit in the selected window (`limitRows` over
-  `limits.items`, fixed order `GUARD_LIMITS`: request pacing with the total wait, user send quota, daily volume, channels
-  per day, download slots, public link streams, WebDAV uploads, torrents), each marked «очередь» (amber: it only queues or
-  slows) or «отказ» (red: it rejects), then «Чаще всего упираются» = the top users by login (`limits.users`). A warning row
-  (`role="status"`, `limitsAlert` over `stats.limits_recent` = last 5 minutes) is amber when only queuing limits were hit
-  and red when a rejecting one was; nothing hit → «Наши лимиты не срабатывали».
 - **Users** (`users`): admin/root only, `GET /api/users`.
 
 Above the blocks, admin/root see a red banner (`GuardBanner`, `role="alert"`, `guardAlert`) while the breaker is open
