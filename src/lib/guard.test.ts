@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { configPatch, guardAlert, limitRows, limitsAlert, loadRows, loadTone, secondsLeft, sparkPoints } from './guard'
+import { configPatch, guardAlert, loadRows, loadTone, secondsLeft, sparkPoints } from './guard'
 import type { GuardAction, GuardConfig, GuardLoad, GuardStatus } from './types'
 
 const NOW = Date.parse('2026-12-10T12:00:00Z')
@@ -79,23 +79,6 @@ describe('guard', () => {
     expect(guardAlert(status({ breaker: { open: true, reason: 'x', since: at(-10), until: at(100) } }), NOW + 100_000)).toEqual({ breaker: true, restricted: null, paused: [], wait: 0 })
     const restricted = status({ breaker: { open: true, reason: 'x', kind: 'peer_flood', since: at(-10), until: at(100) }, restricted: { kind: 'peer_flood', action: 'send', at: at(-10) } })
     expect(guardAlert(restricted, NOW + 100_000)).toEqual({ breaker: true, restricted: 'peer_flood', paused: [], wait: 0 })
-  })
-
-  it('lists the limits hit in a window in a fixed order', () => {
-    const hit: GuardLoad = { ...load(1), limits: { total: 9, items: { torrents: { count: 1, wait_seconds: 0 }, pacing: { count: 5, wait_seconds: 12.5 }, send_quota: { count: 3, wait_seconds: 0 }, daily_upload: { count: 0, wait_seconds: 0 } }, users: [] } }
-    expect(limitRows(hit)).toEqual([
-      { id: 'pacing', count: 5, wait: 12.5, rejects: false },
-      { id: 'send_quota', count: 3, wait: 0, rejects: false },
-      { id: 'torrents', count: 1, wait: 0, rejects: true },
-    ])
-    expect(limitRows(load(1))).toEqual([])
-  })
-
-  it('warns amber for queued limits and red for rejecting ones in the last minutes', () => {
-    const stats = status().stats
-    expect(limitsAlert(stats)).toBeNull()
-    expect(limitsAlert({ ...stats, limits_recent: { pacing: 2, send_quota: 1 } })).toEqual({ tone: 'busy', ids: ['pacing', 'send_quota'] })
-    expect(limitsAlert({ ...stats, limits_recent: { pacing: 2, daily_upload: 1, share_streams: 0 } })).toEqual({ tone: 'fail', ids: ['pacing', 'daily_upload'] })
   })
 
   it('patches only changed, filled, numeric keys', () => {

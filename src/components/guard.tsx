@@ -13,13 +13,12 @@ import { GUARD_KEY, useGuard } from '@/hooks/use-guard'
 import { isAdmin, useMe } from '@/hooks/use-me'
 import { api, errorMessage } from '@/lib/api'
 import { formatShortDate, formatSpan } from '@/lib/format'
-import { configPatch, GUARD_FIELDS, GUARD_ORIGINS, GUARD_WINDOWS, guardAlert, type GuardWindow, limitRows, limitsAlert, type LoadRow, type LoadTone, loadRows, SAFETY_DOC, sparkPoints } from '@/lib/guard'
+import { configPatch, GUARD_FIELDS, GUARD_ORIGINS, GUARD_WINDOWS, guardAlert, type GuardWindow, type LoadRow, type LoadTone, loadRows, SAFETY_DOC, sparkPoints } from '@/lib/guard'
 import { type Key, t } from '@/lib/i18n'
-import type { GuardConfig, GuardLoad, GuardStats, GuardStatus } from '@/lib/types'
+import type { GuardConfig, GuardStatus } from '@/lib/types'
 
 const className = (id: string) => t(`guard.class.${id}` as Key)
 const kindName = (id: string) => t(`guard.kind.${id}` as Key)
-const limitName = (id: string) => t(`guard.limit.${id}` as Key)
 
 const BAR: Record<LoadTone, string> = {
   ok: '[&_[data-slot=progress-indicator]]:bg-success',
@@ -99,56 +98,6 @@ function GuardLoadView({ status, now }: { status: GuardStatus; now: number }) {
           </span>
         ))}
       </p>
-      <GuardLimitsView load={load} stats={status.stats} />
-    </div>
-  )
-}
-
-function GuardLimitsView({ load, stats }: { load: GuardLoad; stats: GuardStats }) {
-  const rows = limitRows(load)
-  const alert = limitsAlert(stats)
-  const users = load.limits?.users ?? []
-  return (
-    <div className="grid gap-2">
-      <h3 className="fx-label">{t('guard.limits')}</h3>
-      {alert && (
-        <p role="status" className={`flex items-center gap-2 border px-3 py-2 text-sm ${alert.tone === 'fail' ? 'border-destructive bg-destructive/10 text-destructive' : 'border-warning bg-warning/10 text-warning'}`}>
-          <StatusLight ok={false} />
-          {t('guard.limitsRecent', { ids: alert.ids.map(limitName).join(', ') })}
-        </p>
-      )}
-      {rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t('guard.limitsNone')}</p>
-      ) : (
-        <ul className="grid gap-1 text-sm">
-          {rows.map((row) => (
-            <li key={row.id} className="flex flex-wrap gap-x-4">
-              <span className="w-64">{limitName(row.id)}</span>
-              <span className={`tabular-nums ${row.rejects ? 'text-destructive' : 'text-warning'}`}>{row.count}</span>
-              <span className="text-xs text-muted-foreground uppercase">{t(row.rejects ? 'guard.limitRejects' : 'guard.limitQueues')}</span>
-              {row.wait > 0 && <span className="text-xs text-muted-foreground">{t('guard.limitWait', { time: formatSpan(Math.round(row.wait)) })}</span>}
-            </li>
-          ))}
-        </ul>
-      )}
-      {users.length > 0 && (
-        <div className="grid gap-1">
-          <h4 className="text-xs text-muted-foreground uppercase">{t('guard.limitUsers')}</h4>
-          <ul className="grid gap-1 text-sm">
-            {users.map((user) => (
-              <li key={user.user_id} className="flex flex-wrap gap-x-3">
-                <span className="w-36 truncate">{user.login ?? '—'}</span>
-                <span className="tabular-nums">{user.count}</span>
-                <span className="text-xs text-muted-foreground">
-                  {Object.entries(user.limits)
-                    .map(([id, n]) => `${limitName(id)} ${n}`)
-                    .join(' · ')}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
     </div>
   )
 }

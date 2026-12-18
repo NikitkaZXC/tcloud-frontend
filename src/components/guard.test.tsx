@@ -70,31 +70,6 @@ describe('telegram guard', () => {
     expect(screen.getByRole('button', { name: '30 мин' }).getAttribute('aria-pressed')).toBe('true')
   })
 
-  it('lists our limits hit in the window with top users and a warning row', async () => {
-    const limited = {
-      ...tripped(),
-      stats: {
-        ...stats,
-        windows: {
-          ...stats.windows,
-          '1': { ...load(3, 3), limits: { total: 4, items: { pacing: { count: 2, wait_seconds: 65 }, daily_upload: { count: 2, wait_seconds: 0 } }, users: [{ user_id: 'u1', login: 'alice', count: 2, limits: { daily_upload: 2 } }] } },
-        },
-        limits_recent: { daily_upload: 2 },
-      },
-    }
-    stub('admin', limited)
-    renderApp(<GuardSection root={false} />)
-    expect(await screen.findByText('Наши лимиты')).toBeTruthy()
-    expect(screen.getByText('Темп запросов (ожидание слота)')).toBeTruthy()
-    expect(screen.getByText('ждали 1 мин 5 с')).toBeTruthy()
-    expect(screen.getByText('alice')).toBeTruthy()
-    const warning = screen.getByRole('status')
-    expect(warning.textContent).toContain('Дневной объём загрузок (50 ГБ)')
-    expect(warning.className).toContain('text-destructive')
-    fireEvent.click(screen.getByRole('button', { name: '30 мин' }))
-    expect(screen.getByText('Наши лимиты не срабатывали')).toBeTruthy()
-  })
-
   it('shows a critical banner with advice when Telegram restricts the account', async () => {
     stub('admin', { ...tripped(), breaker: { ...tripped().breaker, kind: 'peer_flood' }, restricted: { kind: 'peer_flood', action: 'send', at: new Date().toISOString(), probe_at: soon(), backoff: 21600, probes: 1 } } as ReturnType<typeof tripped>)
     renderApp(<GuardBanner />)
