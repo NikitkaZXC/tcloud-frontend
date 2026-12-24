@@ -36,7 +36,7 @@ Pages (`src/App.tsx`): `/login`, `/register`, `/dashboard`, `/files` (storages; 
 | `GET /auth/register/challenge`, `POST /auth/register` | self-registration with proof-of-work, waits for approval |
 | `GET /users/me`, `GET/PATCH/DELETE /account/settings` | current user and their settings |
 | `GET /account`, `GET /health` | Telegram and channel limits, system health |
-| `GET/POST /storages`, `PATCH/DELETE /storages/{id}`, `GET /storages/activity` | storages, read/write lamps |
+| `GET/POST /storages`, `PATCH/DELETE /storages/{id}`, `POST /storages/{id}/clear`, `GET /storages/activity` | personal and extra storages, clearing, read/write lamps |
 | `GET/POST/DELETE /folders` | listing (cursor, sorting), new folder, delete |
 | `GET /files/search`, `/files/search/mimes`, `DELETE /files/{id}` | search, formats, delete a file |
 | `GET/DELETE /trash`, `POST /trash/{id}/restore`, `DELETE /trash/{id}` | trash: list, restore, delete forever, empty |

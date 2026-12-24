@@ -31,6 +31,7 @@ import {
   TRASH_KEY,
   TRASH_PURGING_POLL_MS,
   trashListKey,
+  trashName,
   trashWhere,
 } from '@/lib/trash'
 import type { TrashItem, TrashPurge } from '@/lib/types'
@@ -128,8 +129,8 @@ export function TrashPage() {
                     <TableCell className="max-w-64">
                       <span className="flex min-w-0 items-center gap-2">
                         <KindIcon className="size-4 shrink-0 text-muted-foreground" aria-label={t(item.kind === 'folder' ? 'trash.folder' : 'trash.file')} />
-                        <span className="truncate" title={item.name}>
-                          {item.name}
+                        <span className="truncate" title={trashName(item)}>
+                          {trashName(item)}
                         </span>
                       </span>
                       {lost && <StatusChip status="fail" label={t('trash.lost')} />}
@@ -153,8 +154,8 @@ export function TrashPage() {
                           <RotateCcwIcon /> {t('trash.restore')}
                         </Button>
                         {manages && (
-                          <Confirm title={t('trash.purgeQ', { name: item.name })} description={t('trash.foreverHint')} action={t('trash.purge')} onConfirm={() => purge.mutate(item)}>
-                            <Button size="icon-sm" variant="ghost" aria-label={t('trash.purgeName', { name: item.name })} title={t('trash.purge')}>
+                          <Confirm title={t('trash.purgeQ', { name: trashName(item) })} description={t('trash.foreverHint')} action={t('trash.purge')} onConfirm={() => purge.mutate(item)}>
+                            <Button size="icon-sm" variant="ghost" aria-label={t('trash.purgeName', { name: trashName(item) })} title={t('trash.purge')}>
                               <Trash2Icon />
                             </Button>
                           </Confirm>
@@ -175,7 +176,7 @@ export function TrashPage() {
             <DialogHeader>
               <DialogTitle>{t('uploads.conflictTitle')}</DialogTitle>
               <DialogDescription>
-                {clash.item.kind === 'folder' ? t('trash.conflictFolder', { name: clash.item.name, n: clash.conflicts }) : t('trash.conflictFile', { name: clash.item.name })}
+                {clash.item.kind === 'folder' ? t('trash.conflictFolder', { name: trashName(clash.item), n: clash.conflicts }) : t('trash.conflictFile', { name: clash.item.name })}
               </DialogDescription>
             </DialogHeader>
             {clash.suggested && <p className="text-xs text-muted-foreground">{t('trash.conflictKeepBothHint', { name: clash.suggested })}</p>}

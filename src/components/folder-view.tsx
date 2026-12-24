@@ -64,6 +64,7 @@ import { useAction } from '@/hooks/use-action'
 import { useMedia } from '@/hooks/use-media'
 import { cn } from '@/lib/utils'
 import { useStorages } from '@/hooks/use-storages'
+import { useAnnounceDeleted, useDeleteNote } from '@/hooks/use-trash'
 import { api, errorMessage, showError } from '@/lib/api'
 import { absoluteUrl, copy } from '@/lib/clipboard'
 import { FOLDER_ACTION, type FolderAction, isTyping } from '@/lib/commands'
@@ -76,14 +77,13 @@ import { load, save } from '@/lib/prefs'
 import { markRead } from '@/lib/reads'
 import { fileName, storageName } from '@/lib/names'
 import { trackTask } from '@/lib/tasks'
-import { RESTORED, restoreMany, trashPolicy, undoText } from '@/lib/trash'
+import { DELETED } from '@/lib/trash'
 import { archiveError, archiveName, selectionPayload } from '@/lib/archive'
 import type { ArchiveFormat, FileDeleteResponse, Folder, FolderDeleteResponse, FolderListing, Task, TFile } from '@/lib/types'
 import { getLang, t } from '@/lib/i18n'
 
 const ARCHIVE_FORMATS: ArchiveFormat[] = ['zip', '7z', 'tar.gz', 'tar.bz2', 'tar.xz']
 const PREFETCH_STALE_MS = 10_000
-const DELETED = [['folder'], ['storages'], ['account'], ['activity'], ['search'], ['mimes'], ['trash']]
 
 const link = (path: string) => `/files?path=${encodeURIComponent(path)}`
 const folderKey = (path: string) => `d:${path}`
@@ -332,20 +332,8 @@ export function FolderView({ path }: { path: string }) {
     },
     describe: archiveError,
   })
-  const policy = trashPolicy(me, storage, settings.trash)
-  const deleteNote = policy ? (policy.enabled ? t('trash.noteOn', { n: policy.retention_days }) : t('trash.noteOff')) : t('trash.noteMaybe')
-  const undo = (ids: string[]) =>
-    restoreMany(ids).then((summary) => {
-      RESTORED.forEach((queryKey) => queryClient.invalidateQueries({ queryKey }))
-      if (!summary.unrestored) toast.success(undoText(summary))
-      else toast.error(undoText(summary), { action: { label: t('trash.open'), onClick: () => navigate('/trash') } })
-    })
-  const announce = (ids: (string | null)[], single: boolean) => {
-    if (!ids.length) return
-    const moved = ids.filter((id): id is string => !!id)
-    if (moved.length) toast.success(single ? t('trash.moved') : t('trash.movedItems', { n: moved.length }), { action: { label: t('trash.undo'), onClick: () => void undo(moved) } })
-    else toast.success(single ? t('trash.forever') : t('trash.foreverItems', { n: ids.length }))
-  }
+  const deleteNote = useDeleteNote(storage)
+  const announce = useAnnounceDeleted()
   const removeFolder = useAction((target: string) => api.del<FolderDeleteResponse>('/folders', { path: target }), {
     invalidate: DELETED,
     onSuccess: (result) => {

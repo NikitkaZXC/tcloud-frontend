@@ -29,7 +29,7 @@ Every request goes through `api.*` (`src/lib/api.ts`). The `QueryClient` default
 | `['telegram']` | `GET /telegram` | `pages/dashboard.tsx` (root), `pages/telegram.tsx` | on `/telegram` polled every 2 s while the step is `qr`/`starting` |
 | `['telegram-guard']` (`GUARD_KEY`) | `GET /telegram/guard` | `hooks/use-guard.ts` (`useGuard`) → `components/guard.tsx`: `GuardBanner` and `GuardSection` on `pages/dashboard.tsx` (admin/root), `GuardSettings` on `/settings` (root) | `refetchInterval` 5 s (`GUARD_POLL_MS`) while mounted, not in background tabs, so it polls only while the dashboard is open; resume (`POST /telegram/guard/resume`) and config (`PATCH /telegram/guard/config`) put their answer into the cache with `setQueryData` |
 | `['telegram-devices']` | `GET /telegram/sessions` | `pages/telegram.tsx` | `retry: false` |
-| `['users']` | `GET /users` | `pages/users.tsx`, `pages/dashboard.tsx` (admin) | pending requests are filtered from it; approve/reject invalidate `users` and `user` |
+| `['users']` | `GET /users` | `pages/users.tsx`, `pages/dashboard.tsx` (admin) | pending requests are filtered from it; approve/reject invalidate `users` and `user`, approve and create also `storages` and `account` |
 | `['user', id]` | `GET /users/{id}` | `pages/user.tsx` | |
 | `['grants', userId]` | `GET /users/{id}/grants` | `pages/user.tsx` | |
 | `['storage-grants', storageId]` | `GET /storages/{id}/grants` | `components/share-dialog.tsx` (`ShareDialog` → people panel) | owner or admin, only while the dialog is open; `PUT`/`DELETE` and «Close access» invalidate it |
@@ -61,7 +61,7 @@ flowchart LR
         bulk["bulkDelete: DELETE one by one"]
         mkdir["POST /folders"]
     end
-    subgraph tr["Trash (trash.tsx, folder-view undo)"]
+    subgraph tr["Trash (trash.tsx, undo in use-trash.ts)"]
         restore["POST /trash/{id}/restore"]
         purge["DELETE /trash/{id}, DELETE /trash"]
     end
@@ -69,10 +69,11 @@ flowchart LR
         stCreate["POST /storages<br/>+ PUT photo"]
         stSave["PATCH /storages/{id}<br/>+ PUT photo"]
         stPhoto["DELETE /storages/{id}/photo"]
+        stClear["POST /storages/{id}/clear"]
         stDel["DELETE /storages/{id}"]
     end
     subgraph adm["Users (users.tsx, user.tsx, api-keys.tsx)"]
-        uCreate["POST /users"]
+        uCreate["POST /users<br/>POST /users/{id}/approve"]
         uPatch["PATCH /users/{id}"]
         uDel["DELETE /users/{id}"]
         grant["PUT/DELETE grants"]
@@ -91,18 +92,20 @@ flowchart LR
     end
     watcher["TaskWatcher:<br/>a task finished"]
 
-    delFile & delFolder & bulk --> kDeleted["folder, storages, account,<br/>activity, search, mimes, trash"]
+    delFile & delFolder & bulk & stClear --> kDeleted["folder, storages, account,<br/>activity, search, mimes, trash"]
     restore --> kDeleted
     purge --> kTrash["trash"]
     mkdir --> kFolderP["folder, parent"]
     stCreate --> kStorageAcc["storages, account"]
     stSave --> kStorages["storages"]
     stPhoto --> kStorages
-    stDel --> kStorageDel["storages, account,<br/>search, mimes"]
+    stDel --> kStorageDel["storages, account,<br/>search, mimes, trash"]
     uCreate --> kUsers["users"]
+    uCreate --> kStorageAcc
     uPatch --> kUsers
     uPatch --> kUser["user, id"]
     uDel --> kUsers
+    uDel --> kStorageDel
     grant --> kGrants["grants, id"]
     share --> kShare["shares, my-shares, storage-grants,<br/>access, folder, storages"]
     key --> kKeys["api-keys, id"]
@@ -133,7 +136,7 @@ Without invalidation:
   listing.
 - Sign-in and sign-out: `queryClient.clear()` (`pages/login.tsx`, `Layout.logout`, "Sign out everywhere" and ending the
   current session in `pages/account.tsx`).
-- `search`/`mimes` are invalidated by deletes (`DELETED` in `folder-view.tsx`, storage delete) and by `TaskWatcher` when
+- `search`/`mimes` are invalidated by deletes (`DELETED` in `lib/trash.ts`, storage and account delete) and by `TaskWatcher` when
   tasks with a folder (uploads) finish; otherwise they refetch when the key changes (a new query) or on mount.
 
 ## Stores outside TanStack Query

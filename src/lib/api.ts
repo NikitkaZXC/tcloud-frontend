@@ -55,8 +55,8 @@ export function retryAfter(error: unknown): number | null {
 
 export const RATE_LIMIT_TOAST = 'rate-limited'
 
-export function notifyRateLimit(seconds: number) {
-  toast.error(t('error.rateLimitedWait', { n: Math.ceil(seconds) }), { id: RATE_LIMIT_TOAST })
+export function notifyRateLimit(seconds: number, code?: string) {
+  toast.error(code === 'flood_wait' ? t('error.flood_wait', { retry: formatSpan(seconds) }) : t('error.rateLimitedWait', { n: Math.ceil(seconds) }), { id: RATE_LIMIT_TOAST })
 }
 
 export const RATE_LIMIT_RETRIES = 3
@@ -116,7 +116,7 @@ export async function request<T = void>(
   if (!response.ok) {
     const error = await toError(response)
     const wait = retryAfter(error)
-    if (wait != null && !NO_RATE_TOAST.has(url) && !NO_RATE_TOAST_PATTERN.test(url)) notifyRateLimit(wait)
+    if (wait != null && !NO_RATE_TOAST.has(url) && !NO_RATE_TOAST_PATTERN.test(url)) notifyRateLimit(wait, error.code)
     throw error
   }
   if (response.status === 204) return undefined as T
@@ -138,7 +138,7 @@ function invalidField(body: ApiErrorBody): string | null {
   return field ? t('error.invalidField', { field, message: String(detail?.msg ?? body.message) }) : null
 }
 
-const COUNT_LIMITS = new Set(['too_many_upload_sessions', 'too_many_items', 'storage_limit', 'telegram_limit', 'too_many_torrents'])
+const COUNT_LIMITS = new Set(['too_many_upload_sessions', 'too_many_items', 'telegram_limit', 'too_many_torrents'])
 
 function errorParams(body: ApiErrorBody): Record<string, string> {
   const params: Record<string, string> = {}

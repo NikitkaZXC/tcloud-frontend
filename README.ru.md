@@ -36,7 +36,7 @@ flowchart LR
 | `GET /auth/register/challenge`, `POST /auth/register` | самостоятельная регистрация с proof-of-work, ждёт одобрения |
 | `GET /users/me`, `GET/PATCH/DELETE /account/settings` | текущий пользователь и его настройки |
 | `GET /account`, `GET /health` | лимиты Telegram и каналов, состояние системы |
-| `GET/POST /storages`, `PATCH/DELETE /storages/{id}`, `GET /storages/activity` | хранилища, лампы чтения/записи |
+| `GET/POST /storages`, `PATCH/DELETE /storages/{id}`, `POST /storages/{id}/clear`, `GET /storages/activity` | личные и дополнительные хранилища, очистка, лампы чтения/записи |
 | `GET/POST/DELETE /folders` | листинг (курсор, сортировка), новая папка, удаление |
 | `GET /files/search`, `/files/search/mimes`, `DELETE /files/{id}` | поиск, форматы, удаление файла |
 | `GET/DELETE /trash`, `POST /trash/{id}/restore`, `DELETE /trash/{id}` | корзина: список, восстановление, удаление навсегда, очистка |

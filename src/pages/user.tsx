@@ -17,7 +17,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useAction } from '@/hooks/use-action'
 import { useMe } from '@/hooks/use-me'
 import { useStorages } from '@/hooks/use-storages'
-import { api, errorMessage } from '@/lib/api'
+import { api, ApiError, errorMessage } from '@/lib/api'
+import { storageChangeKeys } from '@/lib/dashboard'
 import { humanPath, storageName } from '@/lib/names'
 import { formatBytes, formatShortDate } from '@/lib/format'
 import type { Grant, Role, UploadSession, User } from '@/lib/types'
@@ -35,8 +36,9 @@ export function UserPage() {
     success: t('user.saved'),
   })
   const remove = useAction(() => api.del(`/users/${id}`), {
-    invalidate: [['users']],
+    invalidate: [['users'], ...storageChangeKeys('deleted')],
     success: t('user.deleted'),
+    describe: (error) => (error instanceof ApiError && error.code === 'storage_busy' ? t('user.deleteBusy') : errorMessage(error)),
     onSuccess: () => navigate('/users'),
   })
   const [password, setPassword] = useState('')
@@ -65,8 +67,8 @@ export function UserPage() {
         {u.blocked && <Badge variant="destructive">{t('users.blocked')}</Badge>}
         <span className="text-sm text-muted-foreground">{t('user.lastLogin', { date: formatShortDate(u.last_login_at) })}</span>
         {managed && (
-          <Confirm title={t('user.deleteQ', { login: u.login })} description={t('user.deleteHint')} onConfirm={() => remove.mutate()}>
-            <Button variant="destructive" className="ml-auto">
+          <Confirm title={t('user.deleteQ', { login: u.login })} description={u.pending ? t('users.rejectHint') : `${t('user.deleteHint')} ${t('user.deletePersonal')}`} onConfirm={() => remove.mutate()}>
+            <Button variant="destructive" className="ml-auto" disabled={remove.isPending}>
               <Trash2Icon /> {t('common.delete')}
             </Button>
           </Confirm>

@@ -15,6 +15,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useAction } from '@/hooks/use-action'
 import { useMe } from '@/hooks/use-me'
 import { api, errorMessage } from '@/lib/api'
+import { storageChangeKeys } from '@/lib/dashboard'
 import { formatDate, formatShortDate } from '@/lib/format'
 import type { Role, User } from '@/lib/types'
 import { t } from '@/lib/i18n'
@@ -69,7 +70,7 @@ export function UsersPage() {
 function Requests({ users }: { users: User[] }) {
   const [sharing, setSharing] = useState<Set<string>>(new Set())
   const approve = useAction((user: User) => api.post<User>(`/users/${user.id}/approve`, { can_share: sharing.has(user.id) }), {
-    invalidate: [['users'], ['user']],
+    invalidate: [['users'], ['user'], ...storageChangeKeys('created')],
     success: t('users.approved'),
   })
   const reject = useAction((user: User) => api.del(`/users/${user.id}`), {
@@ -93,10 +94,10 @@ function Requests({ users }: { users: User[] }) {
               {t('users.allowLinks')}
             </label>
             <Button size="sm" onClick={() => approve.mutate(user)} disabled={approve.isPending}>
-              <CheckIcon /> {t('users.approve')}
+              <CheckIcon /> {t(approve.isPending && approve.variables.id === user.id ? 'users.approving' : 'users.approve')}
             </Button>
             <Confirm title={t('users.rejectQ', { login: user.login })} description={t('users.rejectHint')} action={t('users.reject')} onConfirm={() => reject.mutate(user)}>
-              <Button size="sm" variant="outline">
+              <Button size="sm" variant="outline" disabled={approve.isPending || reject.isPending}>
                 <XIcon /> {t('users.reject')}
               </Button>
             </Confirm>
@@ -114,7 +115,7 @@ function CreateUser() {
   const [password, setPassword] = useState('')
   const [role, setRole] = useState<Role>('user')
   const create = useAction(() => api.post<User>('/users', { login, password, role }), {
-    invalidate: [['users']],
+    invalidate: [['users'], ...storageChangeKeys('created')],
     success: t('users.created'),
     onSuccess: () => {
       setOpen(false)
@@ -162,7 +163,7 @@ function CreateUser() {
           )}
           <DialogFooter>
             <Button type="submit" disabled={create.isPending}>
-              {t('common.create')}
+              {t(create.isPending ? 'users.creating' : 'common.create')}
             </Button>
           </DialogFooter>
         </form>

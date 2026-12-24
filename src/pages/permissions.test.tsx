@@ -1,6 +1,7 @@
 import { QueryClient } from '@tanstack/react-query'
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { toast } from 'sonner'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Me, Role, User } from '@/lib/types'
 import { json, renderApp } from '@/test-utils'
@@ -74,6 +75,29 @@ describe('user page by role', () => {
     await screen.findByText('bob')
     await waitFor(() => expect(urls()).toContain('/api/users/u2/api-keys'))
     expect(urls().includes('/api/users/u2/sessions')).toBe(shown)
+  })
+})
+
+describe('user deletion', () => {
+  const open = async (pending: boolean) => {
+    serve({ u2: { id: 'u2', login: 'bob', role: 'user', blocked: false, pending, created_at: '', updated_at: '' } as unknown as User })
+    renderApp(<UserPage />, { client: client('admin'), path: '/users/u2', route: '/users/:id' })
+    const ui = userEvent.setup()
+    await ui.click(await screen.findByRole('button', { name: 'Удалить' }))
+    return { ui, dialog: screen.getByRole('alertdialog') }
+  }
+
+  it('warns about the personal storage and explains running uploads', async () => {
+    const { ui, dialog } = await open(false)
+    expect(dialog.textContent).toMatch(/Личное хранилище со всеми файлами и его канал в Telegram будут удалены навсегда.*Другие хранилища этого пользователя останутся/)
+    vi.stubGlobal('fetch', vi.fn(async () => json(409, { error: { code: 'storage_busy', message: 'x' } })))
+    await ui.click(within(dialog).getByRole('button', { name: 'Удалить' }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('сначала заблокируйте пользователя')))
+    expect(screen.getByText('bob')).toBeTruthy()
+  })
+
+  it('does not mention a storage for a pending account', async () => {
+    expect((await open(true)).dialog.textContent).not.toMatch(/хранилищ/i)
   })
 })
 

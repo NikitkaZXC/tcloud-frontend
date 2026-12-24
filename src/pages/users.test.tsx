@@ -1,6 +1,7 @@
 import { QueryClient } from '@tanstack/react-query'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { toast } from 'sonner'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Me, User } from '@/lib/types'
 import { json, renderApp } from '@/test-utils'
@@ -12,10 +13,11 @@ const user = (id: string, login: string, pending: boolean) => ({ id, login, role
 
 afterEach(() => vi.unstubAllGlobals())
 
-function setup() {
+function setup(approve?: () => Promise<Response>) {
   let users = [user('u1', 'alice', false), user('u2', 'bob', true)]
   const fetch = vi.fn(async (url: string, init: RequestInit) => {
     if (init.method === 'POST' && url === '/api/users/u2/approve') {
+      if (approve) return approve()
       users = users.map((u) => (u.id === 'u2' ? { ...u, pending: false } : u))
       return json(200, users[1])
     }
@@ -46,6 +48,19 @@ describe('UsersPage requests', () => {
     await ui.click(within(requests()).getByRole('button', { name: 'Одобрить' }))
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Заявки' })).toBeNull())
     expect(fetch.mock.calls.filter(([url, init]) => url === '/api/users/u2/approve' && init.method === 'POST').map(([, init]) => JSON.parse(init.body as string))).toEqual([{ can_share: true }])
+  })
+
+  it('shows the approval in progress and keeps the request after a Telegram error', async () => {
+    let answer: (response: Response) => void = () => undefined
+    setup(() => new Promise((resolve) => (answer = resolve)))
+    await screen.findByRole('region', { name: 'Заявки' })
+    await userEvent.setup().click(within(requests()).getByRole('button', { name: 'Одобрить' }))
+    const busy = await within(requests()).findByRole('button', { name: 'Создаём хранилище…' })
+    expect((busy as HTMLButtonElement).disabled).toBe(true)
+    expect((within(requests()).getByRole('button', { name: 'Отклонить' }) as HTMLButtonElement).disabled).toBe(true)
+    answer(json(503, { error: { code: 'telegram_unauthorized', message: 'x' } }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Telegram не подключён — войти может root на странице «Telegram»'))
+    expect((within(requests()).getByRole('button', { name: 'Одобрить' }) as HTMLButtonElement).disabled).toBe(false)
   })
 
   it('rejects after confirmation with DELETE', async () => {
