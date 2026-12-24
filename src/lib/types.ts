@@ -98,6 +98,7 @@ export interface Storage {
   available: boolean
   telegram: { chat_id: number }
   owner_id: string | null
+  personal: boolean
   created_at: string
   updated_at: string
   files: number | null

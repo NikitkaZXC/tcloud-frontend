@@ -176,7 +176,7 @@ export interface ChannelUsage {
 
 export function storageChangeKeys(change: 'created' | 'updated' | 'deleted'): string[][] {
   if (change === 'updated') return [['storages']]
-  return change === 'created' ? [['storages'], ['account']] : [['storages'], ['account'], ['search'], ['mimes']]
+  return change === 'created' ? [['storages'], ['account']] : [['storages'], ['account'], ['search'], ['mimes'], ['trash']]
 }
 
 export function channelUsage(account: Account | undefined, storages: number): ChannelUsage {

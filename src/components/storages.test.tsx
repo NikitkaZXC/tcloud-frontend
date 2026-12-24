@@ -3,6 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { hydrateSettings, type Settings } from '@/lib/settings'
 import type { Me, Storage } from '@/lib/types'
 import { json, renderApp } from '@/test-utils'
 import { ShareStorage, StorageForm, StorageList } from './storages'
@@ -41,14 +42,14 @@ describe('StorageForm', () => {
     expect(invalidate.mock.calls.map(([filter]) => filter?.queryKey)).toEqual([['storages'], ['account']])
   })
 
-  it('shows storages_full from create as a toast', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => json(409, { error: { code: 'storages_full', message: 'x', limit: 300 } })))
+  it('shows channels_limit from create as a toast', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json(409, { error: { code: 'channels_limit', message: 'x' } })))
     renderApp(<StorageForm />)
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: /Создать/ }))
     await user.type(screen.getByLabelText('Название канала'), 'New')
     await user.click(screen.getByRole('button', { name: 'Создать канал' }))
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Достигнут общий лимит хранилищ пользователей, обратитесь к администратору'))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Достигнут лимит каналов Telegram'))
   })
 
   it('sends a cleared description as an empty string and resets the form on reopen', async () => {
@@ -67,6 +68,20 @@ describe('StorageForm', () => {
     await user.click(screen.getByRole('button', { name: 'Изменить' }))
     expect((screen.getByLabelText('Название канала') as HTMLInputElement).value).toBe('Photos')
     expect((screen.getByLabelText('Описание') as HTMLInputElement).value).toBe('old')
+  })
+
+  it('locks the name of a personal storage and never sends it', async () => {
+    const fetch = vi.fn(async () => json(200, storage))
+    vi.stubGlobal('fetch', fetch)
+    renderApp(<StorageForm storage={{ ...storage, name: null, personal: true }} />)
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Изменить' }))
+    expect((screen.getByLabelText('Название канала') as HTMLInputElement).disabled).toBe(true)
+    expect(screen.getByText('Личное хранилище всегда называется по логину владельца.')).toBeTruthy()
+    await user.type(screen.getByLabelText('Описание'), ' new')
+    await user.click(screen.getByRole('button', { name: 'Сохранить' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(bodies(fetch)).toEqual([['PATCH', '/api/storages/s1', { description: 'old new' }]])
   })
 
   it('fills an empty name for an unavailable channel and accepts only still images', async () => {
@@ -113,10 +128,11 @@ describe('StorageForm', () => {
 
 describe('StorageList actions', () => {
   const own = { ...storage, id: 'own', name: 'Mine', owner_id: 'me' } as Storage
+  const personal = { ...storage, id: 'personal', name: 'ANN', owner_id: 'u9', personal: true } as Storage
   const other = { ...storage, id: 'other', name: 'Theirs', owner_id: 'u9' } as Storage
 
   function setup(role: string, account: object = { telegram_connected: false }) {
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => (url === '/api/storages' ? json(200, [own, other]) : url === '/api/webdav/drives' ? json(200, [{ storage_id: 'other', title: 'Theirs', name: 'theirs', url: '/dav/theirs/', login: 'me', has_password: false }]) : url === '/api/account' ? json(200, account) : json(200, []))))
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (url === '/api/storages' ? json(200, [own, other, personal]) : url === '/api/webdav/drives' ? json(200, [{ storage_id: 'other', title: 'Theirs', name: 'theirs', url: '/dav/theirs/', login: 'me', has_password: false }]) : url === '/api/account' ? json(200, account) : json(200, []))))
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
     client.setQueryData(['me'], { id: 'me', role, grants: [], settings: {} } as unknown as Me)
     renderApp(<StorageList />, { client })
@@ -124,11 +140,12 @@ describe('StorageList actions', () => {
 
   const card = (name: string) => screen.getByRole('link', { name }).closest('li')!
 
-  it('shows create to a user and manage actions only on owned storages', async () => {
+  it('hides create and delete from a user and shows manage actions only on owned storages', async () => {
     setup('user')
     await screen.findByRole('link', { name: 'Mine' })
-    expect(screen.getByRole('button', { name: /Создать/ })).toBeTruthy()
-    expect(within(card('Mine')).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Сетевой диск', 'Доступ', 'Поделиться', 'Изменить', 'Удалить'])
+    expect(screen.queryByRole('button', { name: /Создать/ })).toBeNull()
+    expect(screen.queryByText(/Нужно больше хранилищ/)).toBeNull()
+    expect(within(card('Mine')).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Сетевой диск', 'Доступ', 'Поделиться', 'Изменить', 'Очистить хранилище'])
     expect(within(card('Theirs')).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Сетевой диск'])
   })
 
@@ -139,10 +156,15 @@ describe('StorageList actions', () => {
     expect(within(card('Theirs')).queryAllByRole('button')).toHaveLength(0)
   })
 
-  it('shows manage actions on every storage to an admin', async () => {
+  it('shows create and every manage action to an admin, delete only on non-personal storages', async () => {
     setup('admin')
     await screen.findByRole('link', { name: 'Theirs' })
-    expect(within(card('Theirs')).getAllByRole('button')).toHaveLength(5)
+    expect(screen.getByRole('button', { name: /Создать/ })).toBeTruthy()
+    expect(within(card('Theirs')).getAllByRole('button')).toHaveLength(6)
+    expect(within(card('Theirs')).getByRole('button', { name: 'Удалить' })).toBeTruthy()
+    expect(within(card('ANN')).getAllByRole('button')).toHaveLength(5)
+    expect(within(card('ANN')).queryByRole('button', { name: 'Удалить' })).toBeNull()
+    expect(within(card('ANN')).getByText('личное')).toBeTruthy()
   })
 
   it('opens the network drive of a storage from its card', async () => {
@@ -152,6 +174,53 @@ describe('StorageList actions', () => {
     const dialog = await screen.findByRole('dialog')
     expect(await within(dialog).findByText(`${location.origin}/dav/theirs/`)).toBeTruthy()
     expect(within(dialog).getByText('Пароль создастся при первом показе или копировании')).toBeTruthy()
+  })
+})
+
+describe('ClearStorage', () => {
+  const own = { ...storage, name: 'ANN', owner_id: 'me', personal: true } as Storage
+
+  async function clear(result: object, trash?: object) {
+    const fetch = vi.fn(async (url: string) => {
+      if (url === '/api/storages/s1/clear') return json(200, { path: 'tcloud/s1', ...result })
+      if (url === '/api/trash/e1/restore') return json(200, { path: 'tcloud/s1', kind: 'folder', restored_files: 2, lost_files: 0, replaced: 0, renamed: 0 })
+      return json(200, url === '/api/storages' ? [own] : url === '/api/account' ? { telegram_connected: false } : [])
+    })
+    vi.stubGlobal('fetch', fetch)
+    hydrateSettings({ trash } as Settings)
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
+    client.setQueryData(['me'], { id: 'me', role: 'user', grants: [], settings: {} } as unknown as Me)
+    renderApp(<StorageList />, { client })
+    const invalidate = vi.spyOn(client, 'invalidateQueries')
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Очистить хранилище' }))
+    const text = screen.getByRole('alertdialog').textContent
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Очистить' }))
+    await waitFor(() => expect(toast.success).toHaveBeenCalled())
+    return { fetch, text, keys: invalidate.mock.calls.map(([filter]) => filter?.queryKey?.[0]) }
+  }
+
+  it('says the files go to the trash, refreshes like a folder delete and offers undo', async () => {
+    const { fetch, text, keys } = await clear({ deleted_files: 2, trash_id: 'e1' }, { enabled: true, retention_days: 7 })
+    expect(text).toContain('Очистить хранилище «ANN»?')
+    expect(text).toContain('Будет перемещено в корзину на 7 дней.')
+    expect(keys.sort()).toEqual(['account', 'activity', 'folder', 'mimes', 'search', 'storages', 'trash'])
+    expect(fetch.mock.calls.filter(([url]) => url === '/api/storages/s1/clear')).toHaveLength(1)
+    const [message, options] = vi.mocked(toast.success).mock.calls[0] as unknown as [string, { action: { label: string; onClick: () => void } }]
+    expect([message, options.action.label]).toEqual(['Перемещено в корзину', 'Отменить'])
+    options.action.onClick()
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Восстановлено 2 файла'))
+  })
+
+  it('warns about permanent deletion and offers no undo when the trash is off', async () => {
+    const { text } = await clear({ deleted_files: 2, trash_id: null }, { enabled: false, retention_days: 30 })
+    expect(text).toContain('Корзина выключена: всё будет удалено из Telegram навсегда.')
+    expect(vi.mocked(toast.success).mock.calls).toEqual([['Удалено навсегда']])
+  })
+
+  it('does not claim a deletion for an empty storage', async () => {
+    await clear({ deleted_files: 0, trash_id: null }, { enabled: true, retention_days: 30 })
+    expect(vi.mocked(toast.success).mock.calls).toEqual([['Хранилище пусто']])
   })
 })
 

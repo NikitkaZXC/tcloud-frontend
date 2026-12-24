@@ -1,6 +1,6 @@
 import { api, ApiError } from './api'
 import { t } from './i18n'
-import { foundLocation } from './names'
+import { foundLocation, storageName } from './names'
 import type { Settings } from './settings'
 import type { Me, Storage, TrashItem, TrashList, TrashPurge, TrashRestore } from './types'
 
@@ -9,6 +9,7 @@ export const TRASH_COUNT_KEY = ['trash', 'count'] as const
 export const TRASH_PAGE = 50
 export const TRASH_PURGING_POLL_MS = 5000
 export const RESTORED = [['trash'], ['folder'], ['storages'], ['account'], ['activity'], ['search'], ['mimes']]
+export const DELETED = RESTORED
 
 const DAY_MS = 86_400_000
 
@@ -30,8 +31,15 @@ export function daysLeft(purgeAt: string, now = Date.now()): number {
   return Math.max(0, Math.ceil((Date.parse(purgeAt) - now) / DAY_MS))
 }
 
+const isStorageRoot = (item: TrashItem) => item.path.split('/').length <= 2
+
 export function trashWhere(item: TrashItem): string {
+  if (isStorageRoot(item)) return storageName({ name: item.storage_name || item.name })
   return foundLocation(item.path.split('/').slice(0, -1).join('/'), item)
+}
+
+export function trashName(item: TrashItem): string {
+  return isStorageRoot(item) ? t('trash.contents', { name: trashWhere(item) }) : item.name
 }
 
 export function ownsStorage(me: Pick<Me, 'id' | 'role'> | undefined, storage: Pick<Storage, 'owner_id'> | undefined): boolean {

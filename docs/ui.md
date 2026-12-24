@@ -338,9 +338,18 @@ reminder (to get more storages, delete unneeded channels/groups in Telegram or u
 and file count (`total_size`, `files`; `null` shows "no data"). There are no "fill" bars: a Telegram channel has no
 size limit.
 
-The create button is shown to every signed-in user: a `user` may own up to 3 storages (`409 storage_limit` with
-`limit`, shown as a toast; `409 storages_full` when all users together reach the global maximum; the hourly create limit is the shared 429 toast). Edit, delete, photo and «Sharing» show on a
-card when `isAdmin(me)` or `storage.owner_id === me.id` (`manages` in `StorageList`); the backend still answers `403`
+Every approved account except root has one personal storage (`storage.personal`, badge «personal» on the card), named
+after its login in uppercase and created by the backend together with the account. «Create» and the «need more storages»
+reminder show only to admin/root. Edit, photo, «Clear» and «Sharing» show on a card when `isAdmin(me)` or
+`storage.owner_id === me.id` (`manages` in `StorageList`); «Delete» only to admin/root and never on a personal storage.
+For a personal storage the name field is disabled with a hint and `PATCH` carries only `description`: the backend answers
+`409 personal_storage` to any `name`.
+
+«Clear storage» (`ClearStorage`, eraser icon) always asks first, with the same trash note as folder deletes
+(`useDeleteNote`, see Trash), then `POST /storages/{id}/clear` → `{path, deleted_files, trash_id}`: «Moved to the trash»
+with «Undo», «Deleted for good» when `trash_id` is `null` but files were deleted, otherwise «The storage is empty».
+
+The backend still answers `403`
 for anything else. The storage form (`StorageForm`) takes its fields from the storage on every open (`name: null` → empty),
 and "Cancel" resets the draft. The description is sent as is, and an empty string clears it (the backend reads `null`
 as "do not change"). The photo must be `image/jpeg|png|webp|heic|heif|gif` up to 10 MB (the backend's `PHOTO_MAX`,
@@ -496,7 +505,11 @@ an amber chip «deleting: N» shows next to the total and the list refetches eve
   admin/root (`ownsStorage`, `canEmptyAll`); the backend still answers `403` otherwise. The toast says how many files
   were queued; the entries vanish at once and the purge runs slowly in the background.
 
-Deleting in the folder view: the confirm text comes from `trashPolicy`. For a storage the user owns (or an ownerless
+A cleared storage is one `folder` entry with the path `tcloud/<id>`: `trashName` shows it as «Contents: <storage name>» and
+`trashWhere` as the storage name (`storage_name`, then the entry's `name`, then the generic «storage», since both may be
+empty); it is restored like any folder.
+
+Deleting in the folder view and clearing a storage (`hooks/use-trash.ts`): the confirm text (`useDeleteNote`) comes from `trashPolicy`. For a storage the user owns (or an ownerless
 one for root) their own `trash` setting is known: «goes to the trash for N days» or «the trash is off: deleted for
 good»; for other storages the owner's setting is unknown, so the text says it goes to the trash if the owner has it on.
 Both deletes answer `trash_id` (`DELETE /api/files/{id}` → `{trash_id}`, `DELETE /api/folders` →
@@ -518,7 +531,12 @@ invited, with the open count as a badge: query `invitations`, polled every `INVI
 
 `/users` (admin/root): «Requests» at the top lists self-registered accounts waiting for approval (`pending` in
 `GET /api/users`, filtered on the client): login, request date, «Approve» (`POST /api/users/{id}/approve`) and
-«Reject» (confirmation, `DELETE /api/users/{id}`, frees the login); both invalidate `users` and `user`. Each request row
+«Reject» (confirmation, `DELETE /api/users/{id}`, frees the login); both invalidate `users` and `user`. Approving and
+creating an account also create its personal storage, a Telegram channel, so they may take a while (the button says so and
+is disabled) and may fail with a Telegram error; then nothing changes and the admin can retry. On success `storages` and
+`account` refresh too. Deleting an approved account on `/users/:id` warns that the personal storage, its files and its
+channel are deleted for good and other storages stay (a pending account has no storage, so its text does not say that);
+`409 storage_busy` advises to wait or to block the user first, which cancels their uploads. Each request row
 has «Can create public links» (sent as `{can_share}` in the approve body, off by default); on `/users/:id` the same
 switch (`PATCH /api/users/{id}` `{can_share}`) shows for `user` accounts (admins and root may always share). Pending users
 carry a «pending» badge in the table and on `/users/:id`.

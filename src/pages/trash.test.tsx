@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { toast } from 'sonner'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { json, renderApp } from '@/test-utils'
 import { TrashPage } from './trash'
@@ -52,6 +53,22 @@ describe('TrashPage', () => {
     await user.click(screen.getByRole('button', { name: 'Оставить оба' }))
     await waitFor(() => expect(screen.queryByText('a.txt')).toBeNull())
     expect(fetch.mock.calls.some(([url]) => url === '/api/trash/e1/restore?on_conflict=keep_both')).toBe(true)
+  })
+
+  it('names a cleared storage without a title and restores it', async () => {
+    const cleared = { ...folder, id: 'e4', path: 'tcloud/s1', name: '', storage_name: null, lost_files: 0 }
+    const fetch = vi.fn(async (url: string) => {
+      if (url === '/api/users/me') return json(200, { id: 'u1', role: 'user', login: 'me', settings: {} })
+      if (url === '/api/storages') return json(200, [{ id: 's1', path: 'tcloud/s1', name: null, owner_id: 'u1', available: false }])
+      if (url === '/api/trash/e4/restore') return json(200, { path: 'tcloud/s1', kind: 'folder', restored_files: 4, lost_files: 0, replaced: 0, renamed: 0 })
+      return json(200, { items: [cleared], total: 1, limit: 50, offset: 0, has_more: false, purging: 0 })
+    })
+    vi.stubGlobal('fetch', fetch)
+    renderApp(<TrashPage />)
+    const row = (await screen.findByText('Содержимое: хранилище')).closest('tr')!
+    expect(await within(row).findByRole('button', { name: 'Удалить «Содержимое: хранилище» навсегда' })).toBeTruthy()
+    await userEvent.setup().click(within(row).getByRole('button', { name: /Восстановить/ }))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Восстановлено 4 файла'))
   })
 
   it('lets the owner delete forever after a confirm', async () => {

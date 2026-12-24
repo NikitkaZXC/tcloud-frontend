@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { json } from '@/test-utils'
-import { canEmptyAll, daysLeft, nextOffset, ownsStorage, restoredText, restoreMany, restoreOrClash, trashPolicy, trashWhere, undoText } from './trash'
+import { canEmptyAll, daysLeft, nextOffset, ownsStorage, restoredText, restoreMany, restoreOrClash, trashName, trashPolicy, trashWhere, undoText } from './trash'
 import type { TrashItem, TrashList } from './types'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -40,6 +40,14 @@ describe('trash', () => {
   it('names the parent folder with the storage name', () => {
     expect(trashWhere(item)).toBe('Photos › trip')
     expect(trashWhere({ ...item, path: 'tcloud/s1/day' })).toBe('Photos')
+  })
+
+  it('names a cleared storage by its title', () => {
+    const cleared = { ...item, path: 'tcloud/s1', name: 'ANN', storage_name: 'ANN' }
+    expect([trashName(cleared), trashWhere(cleared)]).toEqual(['Содержимое: ANN', 'ANN'])
+    expect(trashWhere({ ...cleared, storage_name: null })).toBe('ANN')
+    expect(trashName({ ...cleared, name: '', storage_name: null })).toBe('Содержимое: хранилище')
+    expect(trashName(item)).toBe('day')
   })
 
   it('lets owners and admins purge', () => {

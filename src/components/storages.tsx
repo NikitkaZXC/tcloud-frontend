@@ -1,4 +1,4 @@
-import { ImageIcon, PencilIcon, PlusIcon, Share2Icon, Trash2Icon } from 'lucide-react'
+import { EraserIcon, ImageIcon, PencilIcon, PlusIcon, Share2Icon, Trash2Icon } from 'lucide-react'
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
@@ -7,6 +7,7 @@ import { Confirm } from '@/components/confirm'
 import { AccessButton, AccessDialog, AccessMarks } from '@/components/access'
 import { StorageDrive } from '@/components/drives'
 import { ShareDialog } from '@/components/share-dialog'
+import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
@@ -15,11 +16,13 @@ import { Label } from '@/components/ui/label'
 import { useAction } from '@/hooks/use-action'
 import { isAdmin, useMe } from '@/hooks/use-me'
 import { useAccount, useStorageActivity, useStorageIo, useStorages } from '@/hooks/use-storages'
+import { useAnnounceDeleted, useDeleteNote } from '@/hooks/use-trash'
 import { api, errorMessage, request } from '@/lib/api'
 import { type Activity, channelUsage, type Io, storageChangeKeys, storageTotals } from '@/lib/dashboard'
 import { filesCount, formatBytes } from '@/lib/format'
 import { isUnavailable, storageName } from '@/lib/names'
-import type { Storage } from '@/lib/types'
+import { DELETED } from '@/lib/trash'
+import type { FolderDeleteResponse, Storage } from '@/lib/types'
 import { t } from '@/lib/i18n'
 
 export function StorageCard({ storage, activity, io, actions }: { storage: Storage; activity?: Activity; io?: Io; actions?: ReactNode }) {
@@ -28,8 +31,8 @@ export function StorageCard({ storage, activity, io, actions }: { storage: Stora
     <div className="fx-panel flex h-full gap-4 p-4">
       <StorageIcon id={storage.id} io={io} off={isUnavailable(storage)} className="mt-1" />
       <div className="grid min-w-0 flex-1 gap-1.5">
-        <div className="flex items-start gap-2">
-          <Link to={to} className="min-w-0 flex-1 truncate text-sm tracking-[0.04em] uppercase hover:underline pointer-coarse:py-2.5">
+        <div className="flex flex-wrap items-start justify-end gap-x-2">
+          <Link to={to} className="min-w-24 flex-1 truncate text-sm tracking-[0.04em] uppercase hover:underline pointer-coarse:py-2.5">
             {storageName(storage)}
           </Link>
           <IoTag io={io} short />
@@ -42,6 +45,7 @@ export function StorageCard({ storage, activity, io, actions }: { storage: Stora
               <span className="fx-pixel text-[22px] text-foreground">{storage.total_size != null ? formatBytes(storage.total_size) : '—'}</span>
             </span>
             <span>{storage.files != null ? filesCount(storage.files) : t('storages.filesNoData')}</span>
+            {storage.personal && <Badge variant="outline" className="self-center">{t('storages.personal')}</Badge>}
           </p>
         ) : (
           <p className="text-xs tracking-[0.08em] text-destructive uppercase">{t('io.off')}</p>
@@ -73,7 +77,7 @@ export function StorageList() {
     <div className="grid">
       <div className="flex flex-wrap items-end justify-between gap-4 pb-6">
         <PageTitle text={t('nav.storages')} eyebrow={t('storages.eyebrow')} />
-        <StorageForm />
+        {admin && <StorageForm />}
       </div>
       <section aria-label={t('storages.totals')} className="fx-dotted mt-4 grid grid-cols-2 border-t sm:grid-cols-3 [&>*:not(:first-child)]:fx-dotted [&>*:not(:first-child)]:border-l max-sm:[&>*:nth-child(3)]:col-span-2 max-sm:[&>*:nth-child(3)]:border-t max-sm:[&>*:nth-child(3)]:border-l-0">
         <Stat label={t('storages.files')} value={totals.files} />
@@ -87,9 +91,7 @@ export function StorageList() {
             <p>
               {account.data?.telegram_connected === false ? t('dashboard.telegramOff') : t(account.data?.premium ? 'storages.limitPremium' : 'storages.limitFree', { n: usage.limit })}
             </p>
-            <p className="fx-dotted border-l-4 pl-3 text-foreground">
-              {t('storages.needMore')}
-            </p>
+            {admin && <p className="fx-dotted border-l-4 pl-3 text-foreground">{t('storages.needMore')}</p>}
             {!usage.accountWide && account.data?.telegram_connected !== false && <p className="text-xs">{t('storages.noTelegram')}</p>}
           </div>
         </div>
@@ -113,7 +115,8 @@ export function StorageList() {
                         <StorageAccess storage={storage} />
                         <ShareStorage storage={storage} />
                         <StorageForm storage={storage} />
-                        <DeleteStorage storage={storage} />
+                        <ClearStorage storage={storage} />
+                        {admin && !storage.personal && <DeleteStorage storage={storage} />}
                       </>
                     )}
                   </div>
@@ -151,7 +154,7 @@ export function StorageForm({ storage }: { storage?: Storage }) {
   })
   const save = useAction(
     () => {
-      const body = { name, description }
+      const body = storage?.personal ? { description } : { name, description }
       return storage ? api.patch<Storage>(`/storages/${storage.id}`, body) : api.post<Storage>('/storages', body)
     },
     {
@@ -202,7 +205,8 @@ export function StorageForm({ storage }: { storage?: Storage }) {
         <form onSubmit={submit} className="grid gap-4">
           <div className="grid gap-2">
             <Label htmlFor="storage-name">{t('storages.name')}</Label>
-            <Input id="storage-name" value={name} onChange={(e) => setName(e.target.value)} required />
+            <Input id="storage-name" value={name} onChange={(e) => setName(e.target.value)} disabled={storage?.personal} aria-describedby={storage?.personal ? 'storage-name-hint' : undefined} required />
+            {storage?.personal && <p id="storage-name-hint" className="text-xs text-muted-foreground">{t('storages.nameFixed')}</p>}
           </div>
           <div className="grid gap-2">
             <Label htmlFor="storage-description">{t('storages.description')}</Label>
@@ -288,6 +292,23 @@ export function StorageAccess({ storage }: { storage: Storage }) {
       <AccessButton label={false} onOpen={() => setOpen(true)} />
       {open && <AccessDialog storageId={storage.id} path={storage.path} name={storageName(storage)} storage={storageName(storage)} open onOpenChange={setOpen} />}
     </>
+  )
+}
+
+function ClearStorage({ storage }: { storage: Storage }) {
+  const note = useDeleteNote(storage)
+  const announce = useAnnounceDeleted()
+  const clear = useAction(() => api.post<FolderDeleteResponse>(`/storages/${storage.id}/clear`), {
+    invalidate: DELETED,
+    onSuccess: (result) => (result.trash_id || result.deleted_files ? announce([result.trash_id], true) : toast.success(t('storages.empty'))),
+  })
+
+  return (
+    <Confirm title={t('storages.clearQ', { name: storageName(storage) })} description={`${t('storages.clearHint')} ${note}`} action={t('storages.clearAction')} onConfirm={() => clear.mutate()}>
+      <Button variant="ghost" size="icon-sm" aria-label={t('storages.clear')} title={t('storages.clear')} disabled={clear.isPending}>
+        <EraserIcon />
+      </Button>
+    </Confirm>
   )
 }
 

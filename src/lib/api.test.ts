@@ -122,6 +122,12 @@ describe('rate limit', () => {
     expect(toast.error).toHaveBeenCalledTimes(2)
   })
 
+  it('names a Telegram flood wait instead of blaming the user', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(limited({ error: { code: 'flood_wait', message: 'x', retry_after: 3700 } })))
+    await api.post('/users/u1/approve').catch(() => null)
+    expect(vi.mocked(toast.error).mock.calls).toEqual([['Telegram попросил подождать — повторите через 1 ч 1 мин', { id: RATE_LIMIT_TOAST }]])
+  })
+
   it('leaves a public share unlock 429 to the inline countdown', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(limited({ error: { code: 'rate_limited', message: 'slow', retry_after: 9 } }, { 'Retry-After': '9' })))
     const error = await unlockShare('tok', 'password1').catch((e) => e)
