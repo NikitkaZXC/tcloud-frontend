@@ -7,9 +7,8 @@ import { t } from './i18n'
 import type { ColumnWidths } from './columns'
 
 export type Language = 'ru' | 'en'
-export const THEMES = ['dark', 'light', 'sunset', 'navy', 'lavender', 'clay'] as const
-export type ThemeName = (typeof THEMES)[number]
-export type Theme = ThemeName | 'system'
+export const THEMES = ['system', 'dark', 'light'] as const
+export type Theme = (typeof THEMES)[number]
 export type SortBy = 'name' | 'modified' | 'uploaded' | 'type' | 'size'
 export type StartPage = 'dashboard' | 'storages' | 'tasks'
 export type TasksFilter = 'all' | 'active_and_failed'
@@ -90,11 +89,17 @@ export const DEFAULT_SETTINGS: Settings = {
   trash: { enabled: true, retention_days: 30 },
 }
 
+function knownTheme(theme: string): Theme {
+  if (theme === 'lavender' || theme === 'clay') return 'light'
+  return THEMES.find((known) => known === theme) ?? 'dark'
+}
+
 export function mergeSettings(base: Settings, patch: SettingsPatch): Settings {
+  const ui = { ...base.interface, ...patch.interface }
   return {
     uploads: { ...base.uploads, ...patch.uploads },
     archives: { ...base.archives, ...patch.archives },
-    interface: { ...base.interface, ...patch.interface },
+    interface: { ...ui, theme: knownTheme(ui.theme) },
     telegram: { ...base.telegram, ...patch.telegram },
     torrents: { ...base.torrents, ...patch.torrents },
     webdav: { ...base.webdav, ...patch.webdav },
@@ -149,7 +154,7 @@ function readMirror(): SettingsPatch['interface'] {
   try {
     const value = JSON.parse(storage()?.getItem(MIRROR_KEY) ?? '{}')
     return {
-      ...([...THEMES, 'system'].includes(value.theme) ? { theme: value.theme } : {}),
+      theme: value.theme,
       ...(value.language === 'ru' || value.language === 'en' ? { language: value.language } : {}),
     }
   } catch {

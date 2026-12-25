@@ -1,18 +1,16 @@
 # Themes
 
-The theme value is `interface.theme` in the account settings: `dark`, `light`, `system` or a preset `sunset`, `navy`,
-`lavender`, `clay` (`THEMES` and the `Theme` type in `src/lib/settings.ts`). Logic in `src/lib/theme.ts`, tokens in
-`src/index.css`.
+The theme value is `interface.theme` in the account settings: `dark`, `light` or `system` (`THEMES` and the
+`Theme` type in `src/lib/settings.ts`). Logic in `src/lib/theme.ts`, tokens in `src/index.css`.
 
 | id | mode | palette |
 |---|---|---|
 | `dark` (default) | dark | green #051F20 → #DAF1DE |
-| `light` | light | the same green, mint background |
+| `light` | light | blue #E6EFF8 → #0F2A47 |
 | `system` | `dark` or `light` by `prefers-color-scheme` | — |
-| `sunset` | dark | #1D1A39 → #F39F5A |
-| `navy` | dark | #0D1B2A → #D4C4A8 |
-| `lavender` | light | #F7EEF2 → #4A355E |
-| `clay` | light | #FFF4E6 → #A2533D |
+
+Removed presets that are still stored (server answer or `tcloud.mirror`) are mapped in `mergeSettings` (`knownTheme`):
+`lavender` and `clay` → `light`, `sunset`, `navy` and anything unknown → `dark`.
 
 ## Style
 
@@ -21,10 +19,10 @@ The theme value is `interface.theme` in the account settings: `dark`, `light`, `
   buttons with a ↗ arrow on links and one solid button for the main action. Focus is a dashed outline.
 - Rings (`Ring`) have 24 segments with a dithered track and a `--ring-from → --ring-to` gradient; a new value tweens
   from the current one (`useTween`), not from zero.
-- Colour only for signals: green "ok", amber "busy/write", cold white/teal "read", red "error/delete". A destructive
-  action is a red outline button + a confirmation.
-- The background is a soft glow at the top left with ordered dithering (`--glow`; presets have their own `--backdrop`
-  gradient) and wireframe cubes (`WireCubes`). No glitch, scanline or CRT effects.
+- Colour only for signals: green "ok", amber "busy/write", white (dark) or violet (light) "read", red "error/delete". A
+  destructive action is a red outline button + a confirmation.
+- The background is a soft glow at the top left with ordered dithering (`--glow`) and wireframe cubes
+  (`WireCubes`). No glitch, scanline or CRT effects.
 
 ## How the theme reaches the DOM
 
@@ -32,12 +30,9 @@ The theme value is `interface.theme` in the account settings: `dark`, `light`, `
 flowchart TD
     setting["interface.theme"] --> resolve["resolveTheme(theme)"]
     mq["matchMedia (prefers-color-scheme: light)"] --> resolve
-    resolve -- "system → light | dark<br/>unknown → dark<br/>otherwise as is" --> name["ThemeName"]
-    name --> mode["themeMode: light if name ∈ LIGHT_THEMES<br/>(light, lavender, clay)"]
-    name --> attr["html data-theme = name"]
+    resolve -- "system → light | dark<br/>otherwise as is" --> mode["dark | light"]
     mode --> cls["html.classList.toggle('light')"]
-    attr --> css["CSS tokens :root…"]
-    cls --> css
+    cls --> css["CSS tokens :root…"]
     cls --> tw["Tailwind dark: = :root:not(.light)"]
     mode --> sonner["Toaster theme = useTheme()"]
     mode --> toggle["profile toggle<br/>shows the mode, sets the opposite explicitly"]
@@ -48,22 +43,19 @@ flowchart TD
 - `useTheme()` returns the mode (`dark`/`light`) and is also subscribed to `matchMedia`.
 - Before the `/users/me` answer, the theme comes from `localStorage` `tcloud.mirror` so it does not flicker (see
   [data-flow.md](data-flow.md#settings)). `applyTheme` sets `<meta name="theme-color">` to the theme background, the
-  first colour of `THEME_SWATCHES` (equal to the preset's `--background`).
-- The profile toggle (`ThemeSwitch`, `components/layout.tsx`) switches from a preset to `light`/`dark`; picking any
-  theme with a preview (`THEME_SWATCHES`) is on `/settings` (`THEME_LABELS`, `pages/settings.tsx`).
+  first colour of `THEME_SWATCHES` (equal to its `--background`).
+- The profile toggle (`ThemeSwitch`, `components/layout.tsx`) sets `light` or `dark`; picking auto, dark or
+  light with a preview (`THEME_SWATCHES`) is on `/settings` (`THEME_LABELS`, `pages/settings.tsx`).
 
 ## CSS cascade
 
 ```mermaid
 flowchart LR
-    base[":root<br/>dark green: all tokens"] --> light[":root.light<br/>light green"]
-    light --> presets[":root[data-theme=sunset|navy|lavender|clay]<br/>all tokens again"]
-    presets --> secret[":root.fx-secret<br/>Konami easter egg"]
+    base[":root<br/>dark green: all tokens"] --> light[":root.light<br/>light blue"]
+    light --> secret[":root.fx-secret<br/>Konami easter egg"]
 ```
 
-`:root.light` and `:root[data-theme=…]` have the same specificity, so the order in the file wins: the preset blocks
-come after `:root.light` and override it, even for light presets (which also get `.light`). `data-theme="dark"`/`"light"`
-have no rules of their own.
+Text tokens in both themes must keep at least WCAG AA (4.5:1) on background, card, secondary and accent.
 
 ## Tokens
 
@@ -73,7 +65,7 @@ have no rules of their own.
   as Tailwind utilities (`--color-*`).
 - Our own: `--success`, `--warning` (write/busy), `--read` (read), `--dots` (dotted dividers), `--track` and
   `--dither` (ring tracks, dithering), `--ring-from`/`--ring-to` (ring gradient), `--glow` (background glow),
-  `--backdrop` (page background gradient), `color-scheme`.
+  `color-scheme`.
 - The font and sizes (`--font-sans` and `--font-mono` = Departure Mono, `--text-xs…lg`) are in `@theme inline` and do
   not depend on the theme (see "Typography").
 
@@ -143,8 +135,8 @@ have no rules of their own.
 ## Logo
 
 A 24×24 pixel mark (a cloud with a cut-out paper plane over a storage unit with read/write lamps) is the `Logo`
-component in `src/components/fx.tsx`: two `<img>` from `public/`, `logo-dark.svg` on dark themes (dark, sunset, navy),
-`logo-light.svg` on light ones (light, lavender, clay), switched by the `dark:` variant (no `.light` class). Only whole
+component in `src/components/fx.tsx`: two `<img>` from `public/`, `logo-dark.svg` on the dark theme,
+`logo-light.svg` on the light one, switched by the `dark:` variant (no `.light` class). Only whole
 scales of 24 (sidebar, mobile header, collapsed sidebar without the wordmark) and 48 px (sign-in),
 `image-rendering: pixelated`. Favicons in `public/`: `favicon.svg` (the variant with a dark background, since a
 transparent one is invisible on a light tab), `favicon-48.png`, `favicon-96.png`, `apple-touch-icon.png` (192 px); no
@@ -178,17 +170,3 @@ own `--card` backing (`fx-tile-check`), with a `--foreground` dashed outline on 
 the checkbox of an unselected tile shows only on hover/focus or when something is already selected (`data-selecting` on
 the `<ul>`); on touch screens it is always visible. It appears with `opacity` only, instantly under
 `prefers-reduced-motion` and `still`.
-
-## How to add a theme
-
-1. `src/lib/settings.ts`: the id in `THEMES`.
-2. `src/lib/theme.ts`: the id in `LIGHT_THEMES` if the theme is light; preview colours in `THEME_SWATCHES`, the first
-   one is the theme's `--background`.
-3. `src/index.css`: a `:root[data-theme=<id>]` block after `:root.light` with every token from the list above,
-   including `--backdrop`, `--ring-from`/`--ring-to`, `--glow` and `color-scheme`; text/background pairs at least WCAG
-   AA (4.5:1).
-4. `src/pages/settings.tsx`: the label in `THEME_LABELS`; the `settings.theme<Name>` key in `src/lib/locales/ru.ts` and
-   `en.ts`.
-5. A test in `src/lib/theme.test.ts` (`resolveTheme`/`themeMode`).
-6. The backend must accept the id in `interface.theme` (`src/application/schemas/settings.py` there), otherwise the
-   `PATCH` returns an error and the frontend reverts the choice.
