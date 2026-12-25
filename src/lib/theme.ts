@@ -1,19 +1,14 @@
 import { useSyncExternalStore } from 'react'
-import { getSettings, type Theme, type ThemeName, THEMES, updateSettings, useSettings } from './settings'
+import { getSettings, type Theme, THEMES, updateSettings, useSettings } from './settings'
 
-export type { Theme, ThemeName }
+export type { Theme }
 export { THEMES }
 
 const LIGHT_QUERY = '(prefers-color-scheme: light)'
-const LIGHT_THEMES: ThemeName[] = ['light', 'lavender', 'clay']
 
-export const THEME_SWATCHES: Record<ThemeName, string[]> = {
+export const THEME_SWATCHES: Record<'dark' | 'light', string[]> = {
   dark: ['#051f20', '#235347', '#8eb69b', '#daf1de'],
-  light: ['#daf1de', '#8eb69b', '#235347', '#0b2b26'],
-  sunset: ['#1d1a39', '#451952', '#ae445a', '#f39f5a'],
-  navy: ['#0d1b2a', '#415a77', '#778d7a', '#d4c4a8'],
-  lavender: ['#f7eef2', '#d7b6c7', '#8d73a8', '#4a355e'],
-  clay: ['#fff4e6', '#e7b79b', '#c46f52', '#a2533d'],
+  light: ['#e6eff8', '#8fb2d6', '#2f5d8c', '#0f2a47'],
 }
 
 function systemLight() {
@@ -27,22 +22,17 @@ function subscribeSystem(onChange: () => void) {
   return () => media.removeEventListener('change', onChange)
 }
 
-export function resolveTheme(theme: Theme): ThemeName {
+export function resolveTheme(theme: Theme): 'dark' | 'light' {
   if (theme === 'system') return systemLight() ? 'light' : 'dark'
-  return THEMES.includes(theme) ? theme : 'dark'
-}
-
-export function themeMode(theme: Theme): 'dark' | 'light' {
-  return LIGHT_THEMES.includes(resolveTheme(theme)) ? 'light' : 'dark'
+  return theme
 }
 
 let watching = false
 
 export function applyTheme(theme: Theme = getSettings().interface.theme) {
-  const root = document.documentElement
-  root.classList.toggle('light', themeMode(theme) === 'light')
-  root.dataset.theme = resolveTheme(theme)
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_SWATCHES[resolveTheme(theme)][0])
+  const mode = resolveTheme(theme)
+  document.documentElement.classList.toggle('light', mode === 'light')
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_SWATCHES[mode][0])
   if (!watching) {
     watching = true
     subscribeSystem(() => applyTheme())
@@ -56,5 +46,5 @@ export function setTheme(theme: Theme) {
 export function useTheme(): 'dark' | 'light' {
   const theme = useSettings().interface.theme
   useSyncExternalStore(subscribeSystem, systemLight)
-  return themeMode(theme)
+  return resolveTheme(theme)
 }

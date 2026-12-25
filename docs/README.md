@@ -9,7 +9,7 @@ works, with Mermaid diagrams checked against the code.
 | [data-flow.md](data-flow.md) | TanStack Query keys, the invalidation map, stores outside Query, settings: loading, merging, optimistic saving, migration |
 | [uploads-and-tasks.md](uploads-and-tasks.md) | upload entry points, XHR sending, chunked uploads, name conflicts, task tracking, `TaskWatcher`, statuses |
 | [ui.md](ui.md) | pages and features: sign-in, Telegram, navigation, search, folder listing, settings, dashboard, read/write lamps, extras |
-| [theming.md](theming.md) | style, themes and presets, `data-theme`/`.light`, tokens, typography, animations, how to add a theme |
+| [theming.md](theming.md) | style, dark and light themes, `.light`, tokens, typography, animations |
 
 ## Running on a server
 

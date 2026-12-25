@@ -79,10 +79,6 @@ const THEME_LABELS = {
   system: 'settings.themeSystem',
   dark: 'settings.themeDark',
   light: 'settings.themeLight',
-  sunset: 'settings.themeSunset',
-  navy: 'settings.themeNavy',
-  lavender: 'settings.themeLavender',
-  clay: 'settings.themeClay',
 } as const
 
 function swatch(theme: Theme) {
@@ -95,7 +91,7 @@ function ThemePicker({ value, onChange }: { value: Theme; onChange: (next: Theme
     <Row label={t('settings.theme')} hint={t('settings.themeHint')}>
       {(ids) => (
         <div role="radiogroup" aria-labelledby={ids.label} aria-describedby={ids.hint} className="flex flex-wrap gap-2">
-          {(['system', ...THEMES] as Theme[]).map((theme) => (
+          {THEMES.map((theme) => (
             <button
               key={theme}
               type="button"

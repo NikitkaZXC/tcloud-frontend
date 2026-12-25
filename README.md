@@ -9,7 +9,7 @@
 Web UI for [tcloud-backend](https://github.com/NikitkaZXC/tcloud-backend), a file storage built on top of Telegram
 channels. Storages, folders and files; uploads from the device (large files in resumable chunks), whole folders, by
 URL and from torrents, with encryption; search; archives; task tracking; users, access grants, API keys; Telegram sign-in (root); a
-dashboard with system health. The UI is in Russian and English, pixel style, six themes.
+dashboard with system health. The UI is in Russian and English, pixel style, dark and light themes.
 
 Vite + React 19 + TypeScript, Tailwind v4 + shadcn/ui, TanStack Query, react-router.
 

@@ -10,6 +10,8 @@ import {
   sortOf,
   sortPatch,
   startPath,
+  type Theme,
+  THEMES,
   uploadOptions,
   visibleTasks,
 } from './settings'
@@ -58,6 +60,19 @@ describe('settings', () => {
     expect(migrationPatch(DEFAULT_SETTINGS, legacy({ 'tcloud.sort': 'garbage' }))).toBeNull()
     expect(migrationPatch(DEFAULT_SETTINGS, legacy({ 'tcloud.feature.cursor': 'on', 'tcloud.feature.confetti': 'on' }))).toBeNull()
     expect(LEGACY_KEYS).toContain('tcloud.achievements')
+  })
+
+  it('maps removed themes to the remaining ones', () => {
+    const stored = (theme: unknown) => mergeSettings(DEFAULT_SETTINGS, { interface: { theme: theme as Theme } }).interface.theme
+    expect(['lavender', 'clay', 'sunset', 'navy', 'nope', undefined].map(stored)).toEqual(['light', 'light', 'dark', 'dark', 'dark', 'dark'])
+    expect(THEMES.map(stored)).toEqual(['system', 'dark', 'light'])
+  })
+
+  it('starts with the mapped theme of an old mirror', async () => {
+    vi.resetModules()
+    vi.stubGlobal('localStorage', { getItem: () => '{"theme":"lavender","language":"en"}', setItem: () => undefined, removeItem: () => undefined })
+    const store = await import('./settings')
+    expect(store.getSettings().interface).toMatchObject({ theme: 'light', language: 'en' })
   })
 
   it('picks the start page', () => {

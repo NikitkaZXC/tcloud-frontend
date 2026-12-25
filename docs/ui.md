@@ -550,7 +550,7 @@ lamps.
 flowchart LR
     send["tab sends<br/>useSending"] --> w["write (↓ amber)"]
     up["upload tasks queued/running<br/>with a path in tcloud/&lt;id&gt;"] --> w
-    arch["storage archive<br/>stage: archiving"] --> r["read (↑ mint/white)"]
+    arch["storage archive<br/>stage: archiving"] --> r["read (↑ violet/white)"]
     dl["download / preview<br/>markRead → GET /storages/activity after 300 ms"] --> srv
     srv["GET /api/storages/activity<br/>anyone, + 1 s tail"] --> merge["serverIo + mergeIo"]
     w --> merge
