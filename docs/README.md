@@ -42,8 +42,10 @@ default network of the backend compose project `tcloud`), `API_UPSTREAM` (defaul
 - Every action is pinned by full commit SHA with the version in a comment (`@<sha> # vX.Y.Z`); update both
   together. Look up a SHA with `git ls-remote https://github.com/<owner>/<repo> refs/tags/<tag>`.
 - Release (`.github/workflows/release-please.yml`, release-please, `release-type: node`): every push to `main` updates
-  a release PR built from Conventional Commits (every release bumps only the patch, `versioning: always-bump-patch`;
-  for a minor/major put `Release-As: X.Y.Z` in a commit body) that bumps `package.json`,
+  a release PR built from Conventional Commits (every version part is one digit: the patch grows whatever
+  the commit types, 1.0.9 → 1.1.0, 1.9.9 → 2.0.0; the `bump` step picks `release-please-config.json`,
+  `release-please-config.minor.json` or `release-please-config.major.json` by the manifest, they differ only in
+  `versioning` and CI compares them) that bumps `package.json`,
   `package-lock.json`, `.release-please-manifest.json` and `CHANGELOG.md`. Merging it tags `vX.Y.Z`, creates the GitHub
   release and calls `.github/workflows/release.yml` in the same run, which builds the `Dockerfile` and pushes
   `ghcr.io/nikitkazxc/tcloud-frontend:{X.Y.Z,X.Y,latest}` with OCI labels. `release.yml` also runs on a pushed `v*.*.*`
