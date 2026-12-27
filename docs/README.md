@@ -22,8 +22,8 @@ default network of the backend compose project `tcloud`), `API_UPSTREAM` (defaul
   the container; no host port is published. The compose adds `read_only: true` with tmpfs for `/tmp` (pid, temp files)
   and `/etc/nginx/conf.d` (the rendered template), `cap_drop: [ALL]` and `no-new-privileges`: the master process is not
   root, so it needs no capabilities.
-- Base images in the `Dockerfile` are pinned by digest (`name:tag@sha256:…`); Dependabot (`.github/dependabot.yml`,
-  ecosystem `docker`, monthly, one grouped PR) moves tag and digest together.
+- Base images in the `Dockerfile` are pinned by digest (`name:tag@sha256:…`);
+  tag and digest are changed together by hand.
 - Networks: the external backend network (reaches the API as `app`, so `tcloud-backend` must be up first) and
   `tcloud-edge` (subnet `172.31.250.0/24`), created by this compose; `tcloud-nginx` joins it as external and proxies
   to `http://tcloud-frontend:8080`. The port changed from 80 with the unprivileged image: deploy this repo and
