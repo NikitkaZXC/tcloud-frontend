@@ -1,4 +1,5 @@
-import { screen, waitFor } from '@testing-library/react'
+import { onlineManager } from '@tanstack/react-query'
+import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
@@ -72,6 +73,67 @@ describe('SharePage', () => {
     expect(await screen.findByText(/Файл больше лимита сервера/)).toBeTruthy()
     expect(xhr).not.toHaveBeenCalled()
     await waitFor(() => expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/api/public/shares/tok']))
+  })
+
+  describe('with an upload running or done', () => {
+    const upload = { ...info, can_read: false, can_upload: true, upload_bytes_left: 150 }
+    let requests: { onload: () => void }[] = []
+
+    async function start() {
+      requests = []
+      vi.stubGlobal(
+        'XMLHttpRequest',
+        class {
+          upload = {}
+          status = 202
+          responseText = '{}'
+          onload = () => {}
+          open() {}
+          send() {
+            requests.push(this)
+          }
+        },
+      )
+      vi.stubGlobal('fetch', vi.fn(async () => json(200, upload)))
+      const view = open()
+      await userEvent.setup().upload(await screen.findByLabelText('Выбрать файлы'), new File(['x'.repeat(60)], 'a.bin'))
+      await waitFor(() => expect(requests).toHaveLength(1))
+      return view
+    }
+
+    const reconnect = () =>
+      act(async () => {
+        onlineManager.setOnline(false)
+        onlineManager.setOnline(true)
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+
+    it('counts sent bytes once after a reconnect', async () => {
+      await start()
+      await act(async () => requests[0].onload())
+      expect(screen.getByText(/Осталось 90 B/)).toBeTruthy()
+      vi.stubGlobal('fetch', vi.fn(async () => json(200, { ...upload, upload_bytes_left: 90 })))
+      await reconnect()
+      expect(screen.getByText(/Осталось 90 B/)).toBeTruthy()
+    })
+
+    it('keeps the running upload when the server is down on reconnect', async () => {
+      await start()
+      vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
+      await reconnect()
+      expect(screen.getByText('a.bin')).toBeTruthy()
+    })
+
+    it('keeps the page on a temporary error after an invalidation and drops it when the link is revoked', async () => {
+      const { client } = await start()
+      vi.stubGlobal('fetch', vi.fn(async () => json(503, { error: { code: 'internal', message: 'x' } })))
+      await act(() => client.invalidateQueries({ queryKey: ['public-share', 'tok'] }))
+      await waitFor(() => expect(client.getQueryState(['public-share', 'tok'])?.status).toBe('error'))
+      expect(screen.getByText('a.bin')).toBeTruthy()
+      vi.stubGlobal('fetch', vi.fn(async () => json(404, { error: { code: 'share_not_found', message: 'x' } })))
+      await act(() => client.invalidateQueries({ queryKey: ['public-share', 'tok'] }))
+      expect(await screen.findByText('Ссылка не найдена или истекла')).toBeTruthy()
+    })
   })
 
   it('counts down a 429 on unlock before allowing another try', async () => {

@@ -450,7 +450,9 @@ and every call uses `request(..., {retry: false})` so a visitor's own session is
 
 - `GET /api/public/shares/{token}` → `401 share_password_required` shows a password form (`POST …/unlock`; the
   `share_unlock` cookie is HttpOnly and handled by the browser, the password goes only in the JSON body); any `404`
-  shows one "link not found or expired" panel. Wrong passwords back off on the server: `429 rate_limited` with
+  shows one "link not found or expired" panel. The answer is read once per visit (`staleTime: Infinity`, only an unlock
+  invalidates it), so a lost connection does not remove the page or its running uploads; a link revoked meanwhile shows
+  its error in the listing and under each file. Wrong passwords back off on the server: `429 rate_limited` with
   `retry_after` shows the error with a countdown and disables «Open» until it ends (`useCountdown`).
 - Downloads of one link are capped (`429 rate_limited`, `retry_after` 5): «Download» first probes the
   URL with `Range: bytes=0-0` (`publicDownload`) and on an error shows a toast instead of a broken browser download, then

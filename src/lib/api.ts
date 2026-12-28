@@ -76,8 +76,14 @@ let refreshing: Promise<boolean> | null = null
 
 export function refreshSession(): Promise<boolean> {
   refreshing ??= fetch('/api/auth/refresh', { method: 'POST', credentials: 'same-origin' })
-    .then((r) => r.ok)
-    .catch(() => false)
+    .then(async (r) => {
+      if (r.ok) return true
+      if (r.status === 401 || r.status === 403) return false
+      const error = await toError(r)
+      const wait = retryAfter(error)
+      if (wait != null) notifyRateLimit(wait, error.code)
+      throw error
+    })
     .finally(() => {
       refreshing = null
     })

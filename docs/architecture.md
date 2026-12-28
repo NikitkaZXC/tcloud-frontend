@@ -84,12 +84,14 @@ flowchart TD
     s401 -- yes --> nav["Navigate /login<br/>state.from = path + search"]
     s401 -- no --> pend{"isPending?"}
     pend -- yes --> loading["'Loading'"]
-    pend -- no --> err{"other error?"}
+    pend -- no --> err{"no me.data?"}
     err -- yes --> msg["error text"]
     err -- no --> ui["Sidebar + TaskWatcher + Extras<br/>CommandPalette + CornerHint<br/>SearchBar + main key=pathname → Outlet"]
     me -. "me.data ready" .-> mig["migrateLegacy() once"]
 ```
 
+- A failed background refetch of `me` (network, `5xx`, `429`) leaves the app on screen while `me.data` exists; the error
+  text replaces it only when there is no data yet. A `401` always leads to `/login`.
 - `TaskWatcher`, `CommandPalette` and `SearchBar` are mounted outside `<main key={location.pathname}>`, so they survive
   page changes (the search bar keeps its focus).
 - Sign-out (`logout(send)` + `useSignedOut` in `hooks/use-me.ts`; the sidebar sends `POST /auth/logout`, "Sign out
@@ -265,8 +267,11 @@ sequenceDiagram
             R->>B: repeat the original request
             B-->>R: 200
             R-->>C: data
-        else refresh failed
-            B-->>F: 401
+        else network error, 5xx, 429
+            F-->>R: throw TypeError / ApiError(status)
+            R-->>C: the same error, no /login, queryRetry repeats it
+        else signed out
+            B-->>F: 401 or 403
             F-->>R: false
             R-->>C: throw ApiError(401)
             alt request /users/me
@@ -302,10 +307,14 @@ sequenceDiagram
   `leaveOn401` (`lib/api.ts`): `queryClient.clear()` and `router.navigate('/login', {replace, state.from})`. It does not
   fire for `invalid_credentials` (wrong password), when already on `/login`, or on the public share page `/s/…` (its
   `401 share_password_required` means "show the password form", never "sign in").
+- Only a `401` or `403` from `/auth/refresh` means signed out (`refreshSession()` returns `false`). Any other failure is
+  thrown to the caller as a temporary network or server error, so the user keeps the page and the session; a `429` shows
+  the shared toast.
 - `GET /api/health` without a valid access cookie answers with the public `{status}` (200, no `workers`): `fetchHealth`
   (`hooks/use-health.ts`) then calls `refreshSession()` and repeats the request once, and if the answer is public again,
   throws `ApiError(401, token_expired)`.
-- A file upload over XHR (`uploadFile`, `lib/upload.ts`) does the same single `refreshSession()` and retry.
+- A file upload over XHR (`uploadFile`, `lib/upload.ts`) does the same single `refreshSession()` and retry;
+  a temporary refresh failure repeats the part of a chunked upload like any other transient error.
 - Downloads and previews are plain links `/api/files/{id}/download`, `/api/tasks/{id}/archive`,
   `/api/files/{id}/thumb`: the cookies go along on their own, and no refresh is done for them.
 
