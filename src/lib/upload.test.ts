@@ -182,6 +182,17 @@ describe('chunked upload', () => {
     expect(getPausedSessions()).toEqual([])
   })
 
+  it('repeats a part when the refresh fails for a moment', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response(null, { status: 503 })).mockResolvedValue(new Response(null, { status: 204 })))
+    let parts = 0
+    fakeXhr((method) => {
+      if (method === 'POST') return { status: 201, body: session(0) }
+      return ++parts < 3 ? { status: 401, body: { error: { code: 'token_expired', message: 'x' } } } : { status: 202, body: { id: 's1', status: 'queued' } }
+    })
+    expect(await uploadFile(big, options, () => {})).toMatchObject({ id: 's1' })
+    expect(parts).toBe(3)
+  })
+
   it('waits and repeats a part while the session is busy', async () => {
     let busy = true
     const calls = fakeXhr((method) => {

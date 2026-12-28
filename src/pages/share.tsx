@@ -12,7 +12,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { Progress } from '@/components/ui/progress'
-import { ApiError, errorMessage, errorText, retryAfter } from '@/lib/api'
+import { ApiError, errorMessage, errorText, queryRetry, retryAfter } from '@/lib/api'
 import { selectionPayload } from '@/lib/archive'
 import { DEFAULT_SORT, listingParams, selectRange } from '@/lib/files'
 import { filesCount, formatBytes, formatDate, formatDuration } from '@/lib/format'
@@ -34,12 +34,12 @@ function download(token: string, file: PublicFile) {
 
 export function SharePage() {
   const { token = '' } = useParams()
-  const info = useQuery({ queryKey: ['public-share', token], queryFn: () => publicInfo(token), retry: false })
+  const info = useQuery({ queryKey: ['public-share', token], queryFn: () => publicInfo(token), retry: false, staleTime: Infinity })
   const code = info.error instanceof ApiError ? info.error.code : null
 
   if (info.isPending) return <p className="p-8 text-sm text-muted-foreground">{t('common.loading')}</p>
   if (code === 'share_password_required') return <Unlock token={token} />
-  if (info.error)
+  if (!info.data || (info.error && !queryRetry(0, info.error)))
     return (
       <AuthShell title={t('public.notFound')} subtitle={info.error instanceof ApiError && info.error.status === 404 ? t('public.notFoundHint') : errorMessage(info.error)}>
         <span />

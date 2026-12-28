@@ -65,6 +65,33 @@ describe('Layout logout', () => {
   })
 })
 
+describe('Layout session refetch', () => {
+  const refetch = async (reply: () => Response) => {
+    const view = mount(new Response(null, { status: 204 }))
+    vi.stubGlobal('fetch', vi.fn(async () => reply()))
+    await view.client.refetchQueries({ queryKey: ['me'] })
+    await waitFor(() => expect(view.client.getQueryState(['me'])?.status).toBe('error'))
+    return view
+  }
+
+  it('keeps the app when a background refetch fails', async () => {
+    const { router } = await refetch(() => json(503, { error: { code: 'internal', message: 'x' } }))
+    expect(screen.getAllByRole('button', { name: 'Выйти' }).length).toBeGreaterThan(0)
+    expect(router.state.location.pathname).toBe('/dashboard')
+  })
+
+  it('goes to /login when a background refetch answers 401', async () => {
+    const { router } = await refetch(() => json(401, { error: { code: 'token_expired', message: 'x' } }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
+  })
+
+  it('shows the error when there is no data at all', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
+    renderApp(<Layout />, { path: '/dashboard' })
+    expect(await screen.findByText('Нет связи с сервером')).toBeTruthy()
+  })
+})
+
 describe('Layout uploads', () => {
   it('opens the uploads panel from the sidebar indicator and cancels a sending file', async () => {
     startSending('tcloud/s/docs/a.txt', 100)

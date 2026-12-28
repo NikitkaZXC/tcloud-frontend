@@ -23,6 +23,11 @@ describe('fetchHealth', () => {
     expect(fetch).toHaveBeenCalledTimes(2)
   })
 
+  it('throws a temporary error when the refresh cannot be reached', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(json(200, { status: 'ok' })).mockResolvedValueOnce(json(503, {})))
+    await expect(fetchHealth()).rejects.toMatchObject({ status: 503 })
+  })
+
   it('returns the full report without extra calls', async () => {
     const fetch = vi.fn().mockResolvedValue(json(200, full))
     vi.stubGlobal('fetch', fetch)

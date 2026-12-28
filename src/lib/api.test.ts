@@ -66,6 +66,28 @@ describe('api', () => {
     }
   })
 
+  it.each([401, 403])('keeps the original 401 when the refresh answers %s', async (status) => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => json(url === '/api/auth/refresh' ? status : 401, { error: { code: 'token_expired', message: 'x' } })))
+    await expect(api.get('/users/me')).rejects.toMatchObject({ status: 401, code: 'token_expired' })
+  })
+
+  it('reports a failed refresh as a temporary error, not as signed out', async () => {
+    const answer = (refresh: () => Promise<Response>) =>
+      vi.stubGlobal('fetch', vi.fn((url: string) => (url === '/api/auth/refresh' ? refresh() : Promise.resolve(json(401, { error: { code: 'token_expired', message: 'x' } })))))
+    answer(() => Promise.reject(new TypeError('Failed to fetch')))
+    const network = await api.get('/users/me').catch((e) => e)
+    expect(network).toBeInstanceOf(TypeError)
+    expect(queryRetry(0, network)).toBe(true)
+    answer(async () => new Response('bad gateway', { status: 502 }))
+    const server = await api.get('/users/me').catch((e) => e)
+    expect(server).toMatchObject({ status: 502 })
+    expect(queryRetry(0, server)).toBe(true)
+    answer(async () => json(429, { error: { code: 'rate_limited', message: 'x', retry_after: 7 } }))
+    expect(retryAfter(await api.get('/users/me').catch((e) => e))).toBe(7)
+    expect(toast.error).toHaveBeenCalledWith('Слишком много запросов — повторите через 7 с', { id: RATE_LIMIT_TOAST })
+    vi.mocked(toast.error).mockClear()
+  })
+
   it('drops undefined query values', () => {
     expect(withQuery('/a', { path: 'tcloud/x y', b: undefined, c: false })).toBe('/a?path=tcloud%2Fx+y&c=false')
   })

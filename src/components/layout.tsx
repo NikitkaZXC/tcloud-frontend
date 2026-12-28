@@ -330,7 +330,7 @@ export function Layout() {
     return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
   }
   if (me.isPending) return <div className="p-8 text-sm text-muted-foreground">{t('common.loading')}</div>
-  if (me.error) return <div className="p-8 text-destructive">{errorMessage(me.error)}</div>
+  if (!me.data) return <div className="p-8 text-destructive">{errorMessage(me.error)}</div>
 
   const close = () => setOpen(false)
   const toggle = () => {
