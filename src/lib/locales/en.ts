@@ -1122,6 +1122,7 @@ export const en: Record<Key, Entry> = {
   'trash.movedItems': { one: '{n} item moved to the trash', other: '{n} items moved to the trash' },
   'trash.forever': 'Deleted for good',
   'trash.foreverItems': { one: '{n} item deleted for good', other: '{n} items deleted for good' },
+  'trash.notDeleted': { one: '{n} item not deleted and still selected: {reason}', other: '{n} items not deleted and still selected: {reason}' },
   'trash.undoLeft': { one: '{n} not restored, finish in the trash', other: '{n} not restored, finish in the trash' },
   'trash.open': 'Open trash',
   'trash.undo': 'Undo',

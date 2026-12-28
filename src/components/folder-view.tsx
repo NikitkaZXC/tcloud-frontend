@@ -65,7 +65,7 @@ import { useMedia } from '@/hooks/use-media'
 import { cn } from '@/lib/utils'
 import { useStorages } from '@/hooks/use-storages'
 import { useAnnounceDeleted, useDeleteNote } from '@/hooks/use-trash'
-import { api, errorMessage, showError } from '@/lib/api'
+import { api, errorMessage, RATE_LIMIT_TOAST, retryAfter, showError } from '@/lib/api'
 import { absoluteUrl, copy } from '@/lib/clipboard'
 import { FOLDER_ACTION, type FolderAction, isTyping } from '@/lib/commands'
 import { fromFiles, type Picked, readEntries } from '@/lib/dir-upload'
@@ -358,18 +358,26 @@ export function FolderView({ path }: { path: string }) {
 
   async function bulkDelete() {
     const ids: (string | null)[] = []
-    for (const key of picked) {
+    const remaining: string[] = []
+    const reasons = new Set<string>()
+    for (const [i, key] of picked.entries()) {
       const target = key.slice(2)
       try {
         const result = key.startsWith('d:') ? await api.del<FolderDeleteResponse>('/folders', { path: target }) : await api.del<FileDeleteResponse>(`/files/${target}`)
         ids.push(result.trash_id)
       } catch (e) {
-        showError(e)
+        reasons.add(errorMessage(e))
+        if (retryAfter(e) != null) {
+          toast.dismiss(RATE_LIMIT_TOAST)
+          remaining.push(...picked.slice(i))
+          break
+        }
+        remaining.push(key)
       }
     }
-    setSelected(new Set())
+    setSelected(new Set(remaining))
     DELETED.forEach((queryKey) => queryClient.invalidateQueries({ queryKey }))
-    announce(ids, false)
+    announce(ids, false, remaining.length ? t('trash.notDeleted', { n: remaining.length, reason: [...reasons].join('; ') }) : '')
   }
 
   const handler = useRef<(action: FolderAction) => void>(() => undefined)

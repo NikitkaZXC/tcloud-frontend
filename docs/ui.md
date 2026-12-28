@@ -518,7 +518,10 @@ good»; for other storages the owner's setting is unknown, so the text says it g
 Both deletes answer `trash_id` (`DELETE /api/files/{id}` → `{trash_id}`, `DELETE /api/folders` →
 `{path, deleted_files, trash_id}`; `null` = the trash was off). One item: «Moved to the trash» with «Undo», or «Deleted
 for good». A selection collects the non-null ids of its deletes: «N items moved to the trash» with «Undo», or «N items
-deleted for good» when every id is `null`. «Undo» restores the ids one by one (`restoreMany`, no `on_conflict`) and
+deleted for good» when every id is `null`. The deletes go one by one (`bulkDelete`): the first `429` stops the loop, any
+other error skips only its item. Exactly the items that were not deleted stay selected, and one error toast replaces the
+success and rate-limit ones: how many were deleted (with «Undo»), how many are left and why, with the wait for a `429`
+(`trash.notDeleted`). «Undo» restores the ids one by one (`restoreMany`, no `on_conflict`) and
 sums them up in one toast (`undoText`): restored and lost files; any entry that failed (a `409` conflict or another
 error) makes it an error toast «N not restored, finish in the trash» with an «Open trash» action.
 

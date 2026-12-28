@@ -23,10 +23,15 @@ export function useAnnounceDeleted() {
       if (!summary.unrestored) toast.success(undoText(summary))
       else toast.error(undoText(summary), { action: { label: t('trash.open'), onClick: () => navigate('/trash') } })
     })
-  return (ids: (string | null)[], single: boolean) => {
-    if (!ids.length) return
+  return (ids: (string | null)[], single: boolean, failed = '') => {
+    if (!ids.length) {
+      if (failed) toast.error(failed)
+      return
+    }
     const moved = ids.filter((id): id is string => !!id)
-    if (moved.length) toast.success(single ? t('trash.moved') : t('trash.movedItems', { n: moved.length }), { action: { label: t('trash.undo'), onClick: () => void undo(moved) } })
-    else toast.success(single ? t('trash.forever') : t('trash.foreverItems', { n: ids.length }))
+    const done = moved.length ? (single ? t('trash.moved') : t('trash.movedItems', { n: moved.length })) : single ? t('trash.forever') : t('trash.foreverItems', { n: ids.length })
+    const options = moved.length ? [{ action: { label: t('trash.undo'), onClick: () => void undo(moved) } }] : []
+    if (failed) toast.error(`${done}. ${failed}`, ...options)
+    else toast.success(done, ...options)
   }
 }
