@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
-import { ApiError, errorBody, notifyRateLimit, refreshSession, retryAfter, showError, withQuery } from './api'
+import { toast } from 'sonner'
+import { ApiError, errorBody, errorMessage, notifyRateLimit, RATE_LIMIT_TOAST, refreshSession, retryAfter, withQuery } from './api'
 import { clearHints, hintTask } from './steps'
 import { clearTargets } from './torrents'
 import { claimTasks, clearTasks, localOwner, ownedBy, trackTask } from './tasks'
@@ -120,7 +121,7 @@ export async function call<T>(method: string, url: string, body: Blob | null, on
 export const CHUNK_SIZE = 64 * 1024 * 1024
 
 export function uploadFile(file: File, options: UploadOptions, onProgress: (loaded: number) => void, signal?: AbortSignal): Promise<Task> {
-  if (file.size <= CHUNK_SIZE) return call<Task>('POST', withQuery('/api/uploads', { ...options }), file, onProgress, signal)
+  if (file.size <= CHUNK_SIZE) return retryLimited(() => call<Task>('POST', withQuery('/api/uploads', { ...options }), file, onProgress, signal), signal)
   return settle(uploadChunked(file, options, onProgress, signal))
 }
 
@@ -256,6 +257,20 @@ function wait(ms: number, signal?: AbortSignal): Promise<void> {
   })
 }
 
+export const RATE_WAIT_MAX = 120
+
+export async function retryLimited<T>(run: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+  for (;;) {
+    try {
+      return await run()
+    } catch (e) {
+      const after = retryAfter(e)
+      if (after == null || after > RATE_WAIT_MAX) throw e
+      await wait(after * 1000, signal)
+    }
+  }
+}
+
 export function discardSession(id: string) {
   return settle(deleteSession(id))
 }
@@ -276,7 +291,7 @@ async function deleteSession(id: string) {
 async function uploadChunked(file: File, options: UploadOptions, onProgress: (loaded: number) => void, signal?: AbortSignal): Promise<Task> {
   const cancelled = () => new DOMException('Upload cancelled', 'AbortError')
   if (signal?.aborted) throw cancelled()
-  const created = await call<UploadSession | Task>('POST', withQuery('/api/uploads/sessions', { ...options, size: file.size }), null, () => {}).catch((e) => {
+  const created = await retryLimited(() => call<UploadSession | Task>('POST', withQuery('/api/uploads/sessions', { ...options, size: file.size }), null, () => {}), signal).catch((e) => {
     throw signal?.aborted ? cancelled() : e
   })
   if (!('session_id' in created)) return created
@@ -416,7 +431,10 @@ export async function sendTracked(
       }
     }
   } catch (e) {
-    if (!isAbort(e)) showError(e, `${name}: `)
+    if (!isAbort(e)) {
+      if (retryAfter(e) != null) toast.dismiss(RATE_LIMIT_TOAST)
+      toast.error(`${name}: ${errorMessage(e)}`)
+    }
   } finally {
     finishSending(id)
   }

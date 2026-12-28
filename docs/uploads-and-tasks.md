@@ -84,6 +84,9 @@ sequenceDiagram
             end
         else "Cancel" (cancelSending → abort → xhr.abort())
             U-->>D: AbortError, no notification
+        else 429 with a wait up to RATE_WAIT_MAX (120 s)
+            U->>U: retryLimited: wait retry_after (a cancel ends it at once)
+            U->>B: the same request again, until it is accepted
         else error
             U-->>D: throw ApiError
             D->>D: toast "name: error"
@@ -125,6 +128,12 @@ sequenceDiagram
   as a "name: error" notification (a cancel stays silent). `413 too_large` and `chunk_too_large` show `limit` as a size
   (`errorParams` in `lib/api.ts`).
 
+- Rate limits: a big folder goes over the backend's 300 upload requests per minute, so `retryLimited` repeats
+  `POST /api/uploads` and the session creation after `retry_after` for as long as the server asks (`rate_limited`,
+  `too_many_tasks`); the row stays, the shared toast shows the wait. Quota codes (`daily_upload_limit` and the others in
+  `QUOTA_CODES`) and waits over `RATE_WAIT_MAX` give up with a "name: error" notification, which replaces the shared one.
+  Chunk `PUT`s keep their own retries (below); when those run out on a `429` the notification names the file too.
+
 ### Large files in chunks
 
 `uploadFile` sends a file larger than `CHUNK_SIZE` (64 MiB, like the backend's `UPLOAD_CHUNK_SIZE`) through a session
@@ -142,7 +151,9 @@ sequenceDiagram
         B-->>U: task done, no session
     else 409 conflict
         B-->>U: ConflictDialog question, like POST /api/uploads, retry with replace / keep_both
-    else 413 too_large / 429 / 507 / upload_in_progress
+    else 429 with a wait up to RATE_WAIT_MAX
+        B-->>U: retryLimited: wait retry_after, repeat the POST
+    else 413 too_large / quota or long 429 / 507 / upload_in_progress
         B-->>U: error → toast, like POST /api/uploads
     else 201 UploadSession
         U->>L: tcloud.uploads.sessions += {session_id, user_id, path, size, name, lastModified, expires_at, encrypt}

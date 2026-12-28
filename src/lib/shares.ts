@@ -2,7 +2,7 @@ import { api, ApiError, request, toError, withQuery } from './api'
 import { archiveError } from './archive'
 import { formatBytes } from './format'
 import { type Key, t } from './i18n'
-import { call } from './upload'
+import { call, retryLimited } from './upload'
 import type { ArchiveFormat, Grant, Me, PublicArchive, PublicListing, PublicShare, ShareClosed, ShareCreated, ShareLink } from './types'
 
 export type ShareMode = 'view' | 'upload' | 'both'
@@ -128,7 +128,7 @@ export async function probeDownload(url: string, name: string) {
 }
 
 export function publicUpload(token: string, file: File, path: string, onProgress: (loaded: number) => void, signal?: AbortSignal) {
-  return call<{ status: 'accepted'; size: number }>('POST', withQuery(`/api${base(token)}/uploads`, { name: file.name, path: path || undefined }), file, onProgress, signal, false)
+  return retryLimited(() => call<{ status: 'accepted'; size: number }>('POST', withQuery(`/api${base(token)}/uploads`, { name: file.name, path: path || undefined }), file, onProgress, signal, false), signal)
 }
 
 export function uploadProblem(size: number, info: Pick<PublicShare, 'max_file_size' | 'upload_bytes_left'>, pending = 0): string | null {
