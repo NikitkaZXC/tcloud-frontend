@@ -123,6 +123,12 @@ flowchart LR
   (`credentials: same-origin`).
 - The proxy must preserve `Host` (Vite does by default, nginx via `proxy_set_header Host $http_host`): the backend
   compares `Origin` with `Host`, otherwise state-changing requests get `403 cross_site_request`.
+- nginx resolves the host of `API_UPSTREAM` at runtime through Docker DNS (`resolver 127.0.0.11 valid=10s`, `proxy_pass`
+  with the variable `$api`), so a backend container recreated with another IP is found again after about 10 s, and nginx
+  starts even without a backend (`502` until it appears). The request URI is passed on as received, with its
+  percent-encoding. `API_UPSTREAM` is scheme, host and port only: with a path or a trailing `/`, every request would go
+  to that path. A host name needs a user-defined Docker network (the compose has one; the default bridge has no Docker
+  DNS) and is not read from `extra_hosts`; an IP address works anywhere.
 - Vite's own CORS middleware is off (`server.cors: false`): it answered every `OPTIONS` with `204` before the proxy, so
   WebDAV clients never saw the backend's `DAV`/`Allow` headers on `/dav`. Same origin needs no CORS.
 - For `/api/`, nginx turns off response buffering and uses 1 h timeouts, so downloads stream. The request body in
