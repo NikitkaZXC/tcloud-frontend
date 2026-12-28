@@ -569,7 +569,6 @@ export const ru = {
   'storages.noTelegram': 'Telegram не ответил или не подключён — показано число хранилищ.',
   'storages.none': 'Хранилищ пока нет.',
   'share.login': 'Логин пользователя',
-  'share.title': 'Доступ к «{name}»',
   'storages.photo': 'Фото канала',
   'storages.photoDeleted': 'Фото удалено',
   'storages.photoFailed': 'Хранилище сохранено, но фото не загрузилось: {error}',
