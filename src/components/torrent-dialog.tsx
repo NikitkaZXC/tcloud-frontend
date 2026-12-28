@@ -1,8 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { DownloadIcon, MagnetIcon, UploadIcon, XIcon } from 'lucide-react'
-import { type FormEvent, useEffect, useRef, useState } from 'react'
+import { type FormEvent, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { OptionsFields } from '@/components/upload-dialog'
+import { useNow } from '@/hooks/use-countdown'
 import { useOptions } from '@/hooks/use-options'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -20,16 +21,6 @@ import { hintTask, stepLabel } from '@/lib/steps'
 import { statusLabel, trackTask } from '@/lib/tasks'
 import { allIndices, deadline, filterFiles, isChoosing, MAX_ROWS, rememberTarget, SEARCH_FROM, selectedSize, setAll, storable, timeLeft, toggle } from '@/lib/torrents'
 import type { Task, Torrent, TorrentFile, TorrentStartResponse } from '@/lib/types'
-
-function useNow(active: boolean) {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    if (!active) return
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [active])
-  return now
-}
 
 export function Countdown({ task, at }: { task: Task; at: number }) {
   const until = deadline(task, at)

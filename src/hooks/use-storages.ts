@@ -19,7 +19,7 @@ export function useAccount() {
   return useQuery({ queryKey: ['account'], queryFn: () => api.get<Account>('/account'), staleTime: ACCOUNT_STALE_MS })
 }
 
-function useTrackedData(): Task[] {
+export function useTrackedData(): Task[] {
   return useTasks(useTrackedTasks())
     .map((result) => result.data)
     .filter((task): task is Task => !!task)

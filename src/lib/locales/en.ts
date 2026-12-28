@@ -569,7 +569,6 @@ export const en: Record<Key, Entry> = {
   'storages.noTelegram': 'Telegram did not answer or is not connected — the storage count is shown.',
   'storages.none': 'No storages yet.',
   'share.login': 'User login',
-  'share.title': 'Access to “{name}”',
   'storages.photo': 'Channel photo',
   'storages.photoDeleted': 'Photo deleted',
   'storages.photoFailed': 'Storage saved, but the photo was not uploaded: {error}',

@@ -216,11 +216,6 @@ export interface Torrent {
   files: TorrentFile[] | null
 }
 
-export interface TorrentStart extends Omit<UploadOptions, 'path'> {
-  path: string
-  files: number[]
-}
-
 export interface TaskArchive {
   name: string
   format: ArchiveFormat
