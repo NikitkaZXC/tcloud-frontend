@@ -3,8 +3,9 @@
 The API has no "my tasks" list (only by id or `batch_id`), so the browser remembers the ids of the tasks it started and
 polls them in batches: `taskLoader` (`lib/tasks.ts`) collects the ids requested by the `['task', id]` caches within one
 tick into one `GET /api/tasks?ids=…` (`TASKS_PER_REQUEST` = 100 per request); ids missing from the answer count as gone
-(like a 404). Poll timers of tasks with the same status run in sync (the answer reaches all of them at once), so there
-is one request per interval. An upload from the device has two stages: sending the body from the tab (XHR) and a task
+(like a 404). After a flush of N requests the next one waits at least N × `REQUEST_GAP_MS` (200 ms) and collects the ids
+asked for meanwhile, so one tab sends at most about 300 poll requests a minute (the backend's `API_USER` limit is 1200)
+however many tasks are tracked; with thousands of them each task is just polled less often. An upload from the device has two stages: sending the body from the tab (XHR) and a task
 on the server.
 
 ## Entry points
@@ -214,8 +215,9 @@ sequenceDiagram
 A finished task from pending triggers a notification exactly once, even if it was already finished at the first poll
 or finished while the tab was closed; after `reportTask` a page reload does not repeat it. Done tasks without an
 archive are forgotten right after the notification; `failed`/`cancelled` ones and finished archives (the "Download"
-button on Tasks) stay until "Forget". The list is capped at `MAX_TASKS` (50): `trackTask` first drops the oldest
-already reported tasks, then the oldest overall. Finished tasks never go stale in the cache (`staleTime: Infinity`)
+button on Tasks) stay until "Forget". `trackTask` keeps the newest `MAX_TASKS` (50) already reported tasks; pending ones
+are never dropped, so every upload is reported however many wait. The uploads panel and Tasks render `SHOWN_TASKS` (50)
+rows at first (`shownTasks`: when there are more, failed first and queued last) and "Show more" adds 50. Finished tasks never go stale in the cache (`staleTime: Infinity`)
 and are not refetched on mount. Other tabs pick up both keys via the `storage` event. Invalidation happens at once,
 one per batch answer (all tasks of one `GET /tasks?ids=` are handled in one effect pass, and running tasks are polled
 every 1 s, so listings are not hit more than once a second); only the listings of each task's parent folder and its
@@ -246,7 +248,7 @@ stateDiagram-v2
     Finished --> Polling: "Retry" (setQueryData queued)
     Finished --> [*]: done without an archive, right after the notification (reportTask)
     Finished --> [*]: "Forget" / "Remove finished" (forgetTask)
-    Finished --> [*]: evicted by the MAX_TASKS cap (capTasks)
+    Finished --> [*]: reported and evicted by the MAX_TASKS cap (capTasks)
 ```
 
 ### Task statuses (as the frontend shows them)

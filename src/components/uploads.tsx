@@ -14,7 +14,7 @@ import { OPEN_UPLOADS, openUploads } from '@/lib/commands'
 import { formatBytes, formatDuration, parentPath } from '@/lib/format'
 import { fileName, humanPath, taskTitle } from '@/lib/names'
 import { ApiError, api, errorText, showError } from '@/lib/api'
-import { forgetTask, stageLabel, statusLabel, useTrackedTasks, waitNotice } from '@/lib/tasks'
+import { forgetTask, SHOWN_TASKS, shownTasks, stageLabel, statusLabel, useTrackedTasks, waitNotice } from '@/lib/tasks'
 import type { Task } from '@/lib/types'
 import { cancelSending, discardSession, resumeUpload, sameFile, sendTracked, startSending, type StoredSession, usePausedSessions, useSending } from '@/lib/upload'
 import { canCancel, isMeasured, phaseLabel, stepFraction, stepLabel, stepText, taskPhases, taskTrail, trail } from '@/lib/steps'
@@ -194,6 +194,7 @@ function UploadsList() {
   const storages = useStorages().data ?? []
   const [inFlight, setInFlight] = useState<string[]>([])
   const [choosing, setChoosing] = useState<string | null>(null)
+  const [limit, setLimit] = useState(SHOWN_TASKS)
   const { sending, paused, tasks } = useUploads()
   const where = (path: string) => humanPath(parentPath(path), storages)
 
@@ -274,7 +275,7 @@ function UploadsList() {
           onCancel={() => discardSession(entry.session_id)}
         />
       ))}
-      {tasks.map((task) =>
+      {shownTasks(tasks, limit).map((task) =>
         isTorrent(task) ? (
           <TorrentRow key={task.id} task={task} where={where} inFlight={inFlight} onCancel={cancelTask} onChoose={setChoosing} />
         ) : (
@@ -283,6 +284,11 @@ function UploadsList() {
       )}
     </ul>
     </div>
+    {tasks.length > limit && (
+      <Button variant="outline" onClick={() => setLimit(limit + SHOWN_TASKS)}>
+        {t('folder.showMore', { n: tasks.length - limit })}
+      </Button>
+    )}
     <TorrentDialog folder={choosing && targetOf(choosing)} id={choosing} open={!!choosing} onOpenChange={(next) => !next && setChoosing(null)} />
     </div>
   )

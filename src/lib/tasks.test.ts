@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from './api'
 import { setLang } from './i18n'
 import type { Task } from './types'
-import { capTasks, clearNeedsConfirm, clearTasksUrl, forgetTask, isPending, pollInterval, REFRESH_MS, refreshFolders, reportTask, taskFolders, taskFraction, taskLoader, trackTask, waitingText, waitNotice, warningText } from './tasks'
+import { capTasks, clearNeedsConfirm, clearTasksUrl, forgetTask, isPending, pollInterval, REFRESH_MS, refreshFolders, reportTask, shownTasks, taskFolders, taskFraction, taskLoader, trackTask, waitingText, waitNotice, warningText } from './tasks'
 
 describe('task progress', () => {
   it('reads the backend percent as a fraction', () => {
@@ -28,10 +28,18 @@ describe('task reports', () => {
 })
 
 describe('task cap', () => {
-  it('drops the oldest finished tasks first, then the oldest', () => {
-    expect(capTasks(['e', 'd', 'c', 'b', 'a'], ['d', 'a'], 3)).toEqual(['e', 'd', 'a'])
-    expect(capTasks(['c', 'b', 'a'], ['c', 'b', 'a'], 2)).toEqual(['c', 'b'])
+  it('drops the oldest reported tasks and never a pending one', () => {
+    expect(capTasks(['e', 'd', 'c', 'b', 'a'], ['d', 'a'], 2)).toEqual(['e', 'd', 'c', 'a'])
+    expect(capTasks(['c', 'b', 'a'], ['c', 'b', 'a'], 2)).toEqual(['c', 'b', 'a'])
     expect(capTasks(['b', 'a'], [], 3)).toEqual(['b', 'a'])
+  })
+})
+
+describe('shown tasks', () => {
+  it('shows failed tasks first and queued ones last when there are too many', () => {
+    const tasks = [{ status: 'queued' }, { status: 'running' }, { status: 'queued' }, { status: 'failed' }] as Task[]
+    expect(shownTasks(tasks, 4)).toEqual(tasks)
+    expect(shownTasks(tasks, 3).map((task) => task.status)).toEqual(['failed', 'running', 'queued'])
   })
 })
 
@@ -127,6 +135,18 @@ describe('task loader', () => {
     expect(again).toEqual(first)
     expect(gone.status === 'rejected' && gone.reason instanceof ApiError && gone.reason.status).toBe(404)
     expect(rest.every((result) => result.status === 'fulfilled')).toBe(true)
+  })
+
+  it('keeps the request rate bounded for 1000 tasks polled out of step', async () => {
+    vi.useFakeTimers()
+    const fetchMany = vi.fn(async (ids: string[]) => ids.map((id) => ({ id }) as Task))
+    const load = taskLoader(fetchMany)
+    const poll = (id: string) => void load(id).then(() => setTimeout(() => poll(id), 1000))
+    for (let i = 0; i < 1000; i++) setTimeout(() => poll(`t${i}`), i)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(new Set(fetchMany.mock.calls.flatMap(([ids]) => ids)).size).toBe(1000)
+    expect(fetchMany.mock.calls.length).toBeLessThanOrEqual(310)
+    vi.useRealTimers()
   })
 
   it('rejects the whole chunk when the request fails', async () => {

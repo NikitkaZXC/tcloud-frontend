@@ -2,7 +2,7 @@ import { QueryClient } from '@tanstack/react-query'
 import { act, waitFor } from '@testing-library/react'
 import { toast } from 'sonner'
 import { afterEach, expect, it, vi } from 'vitest'
-import { isPending, trackTask } from '@/lib/tasks'
+import { clearTasks, isPending, trackTask } from '@/lib/tasks'
 import { finishSending, startSending } from '@/lib/upload'
 import { json, renderApp } from '@/test-utils'
 import { TaskWatcher } from './task-watcher'
@@ -44,4 +44,20 @@ it('asks before closing only while bytes are still being sent', async () => {
   await waitFor(() => expect(closing()).toBe(true))
   act(() => finishSending(id))
   await waitFor(() => expect(closing()).toBe(false))
+})
+
+it.each([60, 1000])('keeps all of %i pending tasks and reports a failure of the oldest', async (count) => {
+  vi.mocked(toast.error).mockClear()
+  clearTasks()
+  const ids = Array.from({ length: count }, (_, i) => `many-${i}`)
+  const fetchTasks = vi.fn((url: string) =>
+    new URL(url, 'http://localhost').searchParams.getAll('ids').map((id) => ({ id, status: id === 'many-0' ? 'failed' : 'queued', path: `tcloud/s/${id}`, archive: null, file: null, error: null })),
+  )
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => (url.startsWith('/api/tasks?') ? json(200, { items: fetchTasks(url) }) : json(200, []))))
+  ids.forEach(trackTask)
+  renderApp(<TaskWatcher />)
+  await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1), { timeout: 4000 })
+  expect(ids.filter(isPending)).toHaveLength(count - 1)
+  expect(isPending('many-0')).toBe(false)
+  expect(fetchTasks).toHaveBeenCalledTimes(Math.ceil(count / 100))
 })
