@@ -263,7 +263,7 @@ sequenceDiagram
     C->>R: api.get('/users/me')
     R->>B: GET /api/users/me (cookie access)
     B-->>R: 401
-    alt url is not /auth/signin, /auth/refresh, /auth/logout, /auth/register(/challenge) and retry !== false
+    alt url is not /auth/signin, /auth/refresh, /auth/logout, /auth/register(/challenge), code is not invalid_credentials and retry !== false
         R->>F: refreshSession()
         Note over F: parallel 401s wait for the same<br/>refreshing promise, other tabs for<br/>the Web Lock tcloud-refresh
         F->>B: POST /api/auth/refresh (cookie refresh)
@@ -318,6 +318,8 @@ sequenceDiagram
   `leaveOn401` (`lib/api.ts`): `queryClient.clear()` and `router.navigate('/login', {replace, state.from})`. It does not
   fire for `invalid_credentials` (wrong password), when already on `/login`, or on the public share page `/s/…` (its
   `401 share_password_required` means "show the password form", never "sign in").
+- `401 invalid_credentials` (a wrong current password on `/auth/password`) is no session problem: `request()` neither
+  refreshes nor repeats it, because every attempt counts towards the backend's limit.
 - Only a `401` or `403` from `/auth/refresh` means signed out (`refreshSession()` returns `false`). Any other failure is
   thrown to the caller as a temporary network or server error, so the user keeps the page and the session; a `429` shows
   the shared toast.
