@@ -271,7 +271,7 @@ function UploadsList() {
           steps={trail(taskPhases({ step: null, archive: null, source: 'device' }, { encrypt: entry.encrypt }), 'upload', 'cancelled')}
           muted
           actions={<PickFile onPick={(file) => resume(entry, file)} />}
-          onCancel={() => discardSession(entry.session_id)}
+          onCancel={() => discardSession(entry.session_id).catch(showError)}
         />
       ))}
       {tasks.map((task) =>

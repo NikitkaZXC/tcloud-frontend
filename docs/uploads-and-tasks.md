@@ -176,11 +176,17 @@ sequenceDiagram
   `updateSending`.
 - Sessions live in `localStorage` `tcloud.uploads.sessions` (every access in try/catch; ones expired by `expires_at`
   or of another user, `user_id` from the session response, are dropped on read; see `claimLocalState` in
-  `architecture.md`). Sessions that are not running in this tab (`usePausedSessions`), after a reload or exhausted
+  `architecture.md`). Sessions that are not running in any tab (`usePausedSessions`), after a reload or exhausted
   retries, show in the sidebar uploads panel (the indicator turns red) as "paused, pick the file again" with a "Pick file" button and a
   cross (`discardSession`: `DELETE` and forget). The picked file is checked by name, size and `lastModified`
   (`sameFile`; a different one is an error and can be picked again), then `resumeUpload`: `GET` the session for its
   `offset` and the same loop.
+- While a tab sends a session it holds the Web Lock `tcloud.upload.<session_id>` (`withSessionLock`). Other tabs leave
+  such sessions out of the paused list (`syncPausedSessions`: `navigator.locks.query()` on start, on every write of the
+  list and on its `storage` event), and wait for the lock in shared mode, so the list is refreshed as soon as the upload
+  ends or its tab is closed. Resuming and discarding take the same lock with `ifAvailable`; if another tab holds it,
+  nothing is sent and the user sees `upload_session_busy`. Without Web Locks (plain http) a tab knows only about its own
+  uploads and shows the rest as paused.
 - On app start, `TaskWatcher` shows a "N unfinished uploads" notification once, with a "Show" button that opens the
   uploads panel (`openUploads`).
 
@@ -244,7 +250,7 @@ stateDiagram-v2
     Conflict --> [*]: "Cancel" at once, the cross after 3 s
     Sending --> Aborted: "Cancel" → xhr.abort(), plus DELETE for a session
     Sending --> Paused: session, network retries exhausted or 401
-    [*] --> Paused: reload with an unfinished session
+    [*] --> Paused: reload with an unfinished session no other tab is sending
     Paused --> Sending: "Pick file" (the same file) → resumeUpload
     Paused --> [*]: cross → DELETE / expired / 404
     Aborted --> [*]: after 3 s
