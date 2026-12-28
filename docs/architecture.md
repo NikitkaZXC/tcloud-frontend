@@ -263,7 +263,7 @@ sequenceDiagram
     B-->>R: 401
     alt url is not /auth/signin, /auth/refresh, /auth/logout, /auth/register(/challenge) and retry !== false
         R->>F: refreshSession()
-        Note over F: parallel 401s wait for the same<br/>refreshing promise
+        Note over F: parallel 401s wait for the same<br/>refreshing promise, other tabs for<br/>the Web Lock tcloud-refresh
         F->>B: POST /api/auth/refresh (cookie refresh)
         alt refresh ok
             B-->>F: 200, new cookies
@@ -303,6 +303,11 @@ sequenceDiagram
     end
 ```
 
+- Only one tab refreshes at a time: `refreshSession()` sends the request inside `navigator.locks.request('tcloud-refresh')`.
+  The backend rotates the refresh token and treats a second use of the old one as theft, ending every session of the
+  user. The browser attaches cookies when the request is sent, so a tab that waited for the lock sends the already
+  rotated cookie. Web Locks exist only in a secure context (HTTPS or localhost); over plain HTTP only the per-tab
+  `refreshing` promise is left, and two tabs can still collide.
 - A `401` from `/users/me` leads to `/login` through `Layout` (`Navigate`, `state.from`). A `401` from any other query or
   mutation (after the refresh already failed) is caught by `QueryCache`/`MutationCache` `onError` in `main.tsx` →
   `leaveOn401` (`lib/api.ts`): `queryClient.clear()` and `router.navigate('/login', {replace, state.from})`. It does not

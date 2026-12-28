@@ -74,8 +74,10 @@ const NO_RATE_TOAST_PATTERN = /^\/public\/shares\/[^/]+\/(unlock|archives(\/[^/]
 
 let refreshing: Promise<boolean> | null = null
 
+const postRefresh = () => fetch('/api/auth/refresh', { method: 'POST', credentials: 'same-origin' })
+
 export function refreshSession(): Promise<boolean> {
-  refreshing ??= fetch('/api/auth/refresh', { method: 'POST', credentials: 'same-origin' })
+  refreshing ??= (navigator.locks ? navigator.locks.request('tcloud-refresh', postRefresh) : postRefresh())
     .then((r) => r.ok)
     .catch(() => false)
     .finally(() => {
