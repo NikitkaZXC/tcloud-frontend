@@ -71,6 +71,67 @@ describe('api', () => {
   })
 })
 
+describe('refreshSession', () => {
+  function twoTabBackend() {
+    const server = { valid: 0, cookie: 0, inFlight: 0, maxInFlight: 0, reused: 0 }
+    const fetch = vi.fn(async () => {
+      const sent = server.cookie
+      server.maxInFlight = Math.max(server.maxInFlight, ++server.inFlight)
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      server.inFlight--
+      if (sent !== server.valid) {
+        server.reused++
+        return new Response(null, { status: 401 })
+      }
+      server.cookie = ++server.valid
+      return new Response(null, { status: 204 })
+    })
+    vi.stubGlobal('fetch', fetch)
+    return { server, fetch }
+  }
+
+  async function openTab() {
+    vi.resetModules()
+    return import('./api')
+  }
+
+  function stubLocks(locks: unknown) {
+    Object.defineProperty(navigator, 'locks', { value: locks, configurable: true })
+  }
+
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, 'locks')
+  })
+
+  it('never sends two refreshes at once from two tabs', async () => {
+    const tails = new Map<string, Promise<unknown>>()
+    stubLocks({
+      request: (name: string, callback: () => Promise<unknown>) => {
+        const result = (tails.get(name) ?? Promise.resolve()).then(callback)
+        tails.set(name, result.catch(() => null))
+        return result
+      },
+    })
+    const { server, fetch } = twoTabBackend()
+    const first = await openTab()
+    const second = await openTab()
+    expect(first.refreshSession).not.toBe(second.refreshSession)
+    await expect(Promise.all([first.refreshSession(), first.refreshSession(), second.refreshSession()])).resolves.toEqual([true, true, true])
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(server).toMatchObject({ maxInFlight: 1, reused: 0 })
+  })
+
+  it('refreshes once per tab without Web Locks', async () => {
+    stubLocks(undefined)
+    const { fetch } = twoTabBackend()
+    const tab = await openTab()
+    await expect(Promise.all([tab.refreshSession(), tab.refreshSession()])).resolves.toEqual([true, true])
+    expect(fetch).toHaveBeenCalledTimes(1)
+    await expect(tab.refreshSession()).resolves.toBe(true)
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+})
+
 describe('quota errors', () => {
   afterEach(() => vi.mocked(toast.error).mockClear())
 
