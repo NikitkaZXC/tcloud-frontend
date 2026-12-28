@@ -18,7 +18,13 @@ let pausedShown = false
 
 function refresh(queryClient: QueryClient, tasks: Task[]) {
   refreshFolders(taskFolders(tasks), (folders) => {
-    folders.forEach((folder) => queryClient.invalidateQueries({ queryKey: ['folder', folder] }))
+    for (const folder of folders) {
+      const filters = { queryKey: ['folder', folder] }
+      const reload = () => queryClient.invalidateQueries(filters, { cancelRefetch: false })
+      const running = queryClient.isFetching({ ...filters, type: 'active' }) > 0
+      const settled = reload()
+      if (running) settled.then(reload)
+    }
     for (const key of ['storages', 'account', 'activity', 'search', 'mimes']) queryClient.invalidateQueries({ queryKey: [key] })
   })
 }

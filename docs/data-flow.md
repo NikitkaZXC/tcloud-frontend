@@ -117,7 +117,7 @@ flowchart LR
     tgStep --> kTelegram["telegram"]
     tgStep --> kHealth["health"]
     dev --> kDevices["telegram-devices"]
-    watcher --> kFolderT["folder, the task's folder + ancestors<br/>(batched: refreshFolders, one refresh per REFRESH_MS 1.5 s window)"]
+    watcher --> kFolderT["folder, the task's folder + ancestors<br/>(batched: refreshFolders, one refresh per REFRESH_MS 1.5 s window,<br/>a running reload is not cancelled, one more follows)"]
     watcher --> kStorages
     watcher --> kAccount["account"]
     watcher --> kActivity["activity"]
