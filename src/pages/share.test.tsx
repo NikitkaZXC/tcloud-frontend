@@ -74,6 +74,30 @@ describe('SharePage', () => {
     await waitFor(() => expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/api/public/shares/tok']))
   })
 
+  it('waits out a rate limit in the drop zone and sends the same file again', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json(200, { ...info, can_read: false, can_upload: true })))
+    const sent: string[] = []
+    vi.stubGlobal('XMLHttpRequest', class {
+      status = 0
+      responseText = ''
+      upload = {}
+      onload = () => {}
+      open(_: string, url: string) {
+        sent.push(url)
+      }
+      send() {
+        this.status = sent.length === 1 ? 429 : 202
+        this.responseText = JSON.stringify(sent.length === 1 ? { error: { code: 'rate_limited', message: 'x', retry_after: 0.05 } } : { status: 'accepted', size: 1 })
+        queueMicrotask(() => this.onload())
+      }
+    })
+    open()
+    await userEvent.setup().upload(await screen.findByLabelText('Выбрать файлы'), new File(['x'], 'a.txt'))
+    expect(await screen.findByText('Загружено')).toBeTruthy()
+    expect(sent).toEqual(Array(2).fill('/api/public/shares/tok/uploads?name=a.txt'))
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   it('counts down a 429 on unlock before allowing another try', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => (url.endsWith('/unlock') ? json(429, { error: { code: 'rate_limited', message: 'x', retry_after: 30 } }) : json(401, { error: { code: 'share_password_required', message: 'x' } }))))
     open()

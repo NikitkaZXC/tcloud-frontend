@@ -1,5 +1,6 @@
+import { toast } from 'sonner'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { api, ApiError } from './api'
+import { api, ApiError, RATE_LIMIT_TOAST } from './api'
 import type { QueryClient } from '@tanstack/react-query'
 import type { Task, UploadOptions } from './types'
 import { logout } from '@/hooks/use-me'
@@ -74,7 +75,11 @@ describe('cancel sending', () => {
 })
 
 describe('chunked upload', () => {
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
 
   type Reply = { status: number; body?: unknown }
   function fakeXhr(handle: (method: string, url: string) => Reply | null) {
@@ -116,6 +121,69 @@ describe('chunked upload', () => {
   const big = { name: 'big.bin', size: CHUNK_SIZE + 10, lastModified: 1, slice: () => new Blob(['x']) } as unknown as File
   const session = (offset: number) => ({ session_id: 's1', user_id: 'u1', path: 'tcloud/s/big.bin', size: big.size, offset, chunk_size: CHUNK_SIZE, expires_at: '2999-01-01T00:00:00Z' })
   const options = { path: 'tcloud/s/big.bin', send_as: 'file', on_conflict: 'error', priority: 'normal', allow_unscannable: false, encrypt: true } as UploadOptions
+
+  const queryClient = { setQueryData: vi.fn() } as unknown as QueryClient
+  const limited = (code: string, retry_after: number, extra = {}): Reply => ({ status: 429, body: { error: { code, message: 'x', retry_after, ...extra } } })
+  const small = new File(['x'], 'a.txt')
+  const track = (id: number, file: File, batch?: Batch) =>
+    sendTracked(queryClient, id, file.name, true, (onProgress, signal, onConflict) => uploadFile(file, { ...options, on_conflict: onConflict ?? 'error' }, onProgress, signal), batch)
+
+  it.each([
+    ['a small file', small, '/api/uploads'],
+    ['the creation of a session', big, '/api/uploads/sessions'],
+  ])('waits out a rate limit on %s and keeps the chosen conflict resolution', async (_, file, url) => {
+    vi.useFakeTimers()
+    const errors = vi.spyOn(toast, 'error')
+    const replies: Reply[] = [
+      { status: 409, body: { error: { code: 'conflict', message: 'x' } } },
+      limited('rate_limited', 30),
+      limited('too_many_tasks', 30),
+      { status: 200, body: { id: 't-limited', status: 'queued' } },
+    ]
+    const calls = fakeXhr(() => replies.shift()!)
+    const id = startSending('tcloud/s/a.txt', file.size)
+    const done = track(id, file, { size: 1 })
+    await vi.advanceTimersByTimeAsync(0)
+    answerConflict(getConflicts()[0], 'keep_both')
+    await vi.advanceTimersByTimeAsync(29_000)
+    expect(calls).toHaveLength(2)
+    expect(getSending()).toMatchObject([{ id }])
+    await vi.advanceTimersByTimeAsync(31_000)
+    await done
+    expect(calls.map((call) => call.split(' ')[1].split('?')[0])).toEqual([url, url, url, url])
+    expect(calls.map((call) => new URL(call.split(' ')[1], 'http://x').searchParams.get('on_conflict'))).toEqual(['error', 'keep_both', 'keep_both', 'keep_both'])
+    expect(getSending()).toEqual([])
+    expect(errors.mock.calls.every(([, data]) => data?.id === RATE_LIMIT_TOAST)).toBe(true)
+  })
+
+  it.each([small, big])('cancels at once while waiting out a rate limit', async (file) => {
+    vi.useFakeTimers()
+    const calls = fakeXhr(() => limited('rate_limited', 30))
+    const id = startSending('tcloud/s/a.txt', file.size)
+    const done = track(id, file)
+    await vi.advanceTimersByTimeAsync(1000)
+    const errors = vi.spyOn(toast, 'error')
+    cancelSending(id)
+    await done
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(calls).toHaveLength(1)
+    expect(errors).not.toHaveBeenCalled()
+    expect(getSending()).toEqual([])
+  })
+
+  it.each([
+    ['a daily limit', limited('daily_upload_limit', 3600, { limit: 10, used: 10 }), 0],
+    ['a long wait', limited('rate_limited', 3600), 1],
+  ])('gives up on %s with one error naming the file', async (_, reply, dismissed) => {
+    const errors = vi.spyOn(toast, 'error')
+    const dismiss = vi.spyOn(toast, 'dismiss')
+    const calls = fakeXhr(() => reply)
+    await track(startSending('tcloud/s/a.txt', 1), small)
+    expect(calls).toHaveLength(1)
+    expect(errors.mock.calls.filter(([text]) => String(text).startsWith('a.txt: '))).toHaveLength(1)
+    expect(dismiss).toHaveBeenCalledTimes(dismissed)
+    expect(getSending()).toEqual([])
+  })
 
   it('sends parts from the server offset and returns the queued task', async () => {
     let mismatched = false

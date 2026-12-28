@@ -480,8 +480,9 @@ and every call uses `request(..., {retry: false})` so a visitor's own session is
 - Upload (View and upload: into the current folder; Upload: drop zone and nothing else, with an antivirus note):
   drop zone + file picker, one raw `POST …/uploads?name=&path=` at a time over XHR (`publicUpload`, progress, no
   refresh on 401). Before sending, `uploadProblem` checks each file against `max_file_size` and `upload_bytes_left`
-  minus the bytes already accepted on this page; server errors (`413 too_large` / `share_quota_exceeded`, `429`,
-  `daily_upload_limit` of the link creator) show under the file. The Telegram send quota never rejects: over it the file is
+  minus the bytes already accepted on this page; a `429` rate limit is waited out and the same file
+  sent again (`retryLimited`, waits up to `RATE_WAIT_MAX`); server errors (`413 too_large` / `share_quota_exceeded`, a longer
+  `429`, `daily_upload_limit` of the link creator) show under the file. The Telegram send quota never rejects: over it the file is
   accepted and sent later by the server.
 - Names are rendered only as React text.
 

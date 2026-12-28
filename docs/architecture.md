@@ -209,7 +209,7 @@ header (at least 1 s); `retryAfter(error)` returns N only for 429. There is one 
 `notifyRateLimit` is a `toast.error` with a fixed `id` (`RATE_LIMIT_TOAST`), so repeated 429s update the same toast
 instead of adding new ones. Regular error notifications (`showError`, `useAction`) skip 429. Only `/auth/signin`, `/auth/register`,
 `/auth/register/challenge` (`NO_RATE_TOAST`) and the public share unlock and archive routes `/public/shares/<token>/unlock|archives[/<id>]` (`NO_RATE_TOAST_PATTERN`) show no toast: sign-in, registration, the unlock form and the public archive button show the 429 inline with a countdown; the other `/auth/*` calls (password, sessions) show the
-shared toast. Sending a file (XHR in `lib/upload.ts`) shows the same toast, and so does the per-user Telegram write
+shared toast. Sending a file (XHR in `lib/upload.ts`) shows the same toast and repeats the file after the wait (`retryLimited`, `uploads-and-tasks.md`), and so does the per-user Telegram write
 budget (`TELEGRAM_WRITE_USER`: storage edits/photo/delete, file and folder deletes answer a plain `429 rate_limited`).
 
 Quotas are not rate limits: `429 send_quota_exceeded` (`retry_after`, `limit`, `window`; the Telegram send quota) and
@@ -239,7 +239,7 @@ sequenceDiagram
 ```
 
 `main.tsx` sets `retry: queryRetry`, `retryDelay: queryRetryDelay` for all queries; other errors behave as before (4xx
-not retried, 5xx/network up to two times, delay 2ⁿ s). Mutations are not retried.
+not retried, 5xx/network up to two times, delay 2ⁿ s). Mutations are not retried (file uploads are, see above).
 
 ### Auth and session refresh
 
