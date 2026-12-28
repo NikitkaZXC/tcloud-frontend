@@ -66,6 +66,24 @@ describe('api', () => {
     }
   })
 
+  it('sends a wrong current password once, without a refresh', async () => {
+    const fetch = vi.fn(async (url: string) => (url === '/api/auth/refresh' ? new Response(null, { status: 204 }) : json(401, { error: { code: 'invalid_credentials', message: 'bad' } })))
+    vi.stubGlobal('fetch', fetch)
+    await expect(api.post('/auth/password', {})).rejects.toMatchObject({ status: 401, code: 'invalid_credentials' })
+    expect(fetch.mock.calls.map((c) => c[0])).toEqual(['/api/auth/password'])
+  })
+
+  it.each(['token_expired', 'token_invalid', 'unauthorized'])('refreshes and repeats a password change once on %s', async (code) => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(json(401, { error: { code, message: 'x' } }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(json(401, { error: { code: 'invalid_credentials', message: 'bad' } }))
+    vi.stubGlobal('fetch', fetch)
+    await expect(api.post('/auth/password', {})).rejects.toMatchObject({ code: 'invalid_credentials' })
+    expect(fetch.mock.calls.map((c) => c[0])).toEqual(['/api/auth/password', '/api/auth/refresh', '/api/auth/password'])
+  })
+
   it.each([401, 403])('keeps the original 401 when the refresh answers %s', async (status) => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => json(url === '/api/auth/refresh' ? status : 401, { error: { code: 'token_expired', message: 'x' } })))
     await expect(api.get('/users/me')).rejects.toMatchObject({ status: 401, code: 'token_expired' })

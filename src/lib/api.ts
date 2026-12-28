@@ -119,7 +119,8 @@ export async function request<T = void>(
   const full = withQuery(`/api${url}`, options.query)
   let response = await fetch(full, init)
   if (response.status === 401 && options.retry !== false && !NO_REFRESH.has(url)) {
-    if (await refreshSession()) response = await fetch(full, init)
+    const { code } = await toError(response.clone())
+    if (code !== 'invalid_credentials' && (await refreshSession())) response = await fetch(full, init)
   }
   if (!response.ok) {
     const error = await toError(response)
