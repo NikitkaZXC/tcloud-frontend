@@ -356,8 +356,9 @@ describe('chunked upload', () => {
     }
     const locks = {
       query: async () => ({ held: [...held], pending: [] }),
-      request: (name: string, { mode = 'exclusive', ifAvailable = false }: LockOptions, run: (lock: unknown) => unknown) =>
+      request: (name: string, ...args: [LockOptions, (lock: unknown) => unknown] | [(lock: unknown) => unknown]) =>
         new Promise((resolve, reject) => {
+          const [{ mode = 'exclusive', ifAvailable = false }, run] = args.length === 2 ? args : [{} as LockOptions, args[0]]
           const grant = () => {
             const lock = { name, mode }
             held.push(lock)
