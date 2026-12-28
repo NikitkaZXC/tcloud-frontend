@@ -223,7 +223,7 @@ sequenceDiagram
         end
     end
     opt something finished in this answer
-        W->>C: invalidate task-counts; if there are non-archives, ['folder', the task's folder and its ancestors] (taskFolders),<br/>storages, account, activity, search, mimes, batched by refreshFolders:<br/>one refresh REFRESH_MS (1.5 s) after the first finish, covering all finished meanwhile
+        W->>C: invalidate task-counts; if there are non-archives, ['folder', the task's folder and its ancestors] (taskFolders),<br/>storages, account, activity, search, mimes, batched by refreshFolders:<br/>one refresh REFRESH_MS (1.5 s) after the first finish, covering all finished meanwhile<br/>a folder reload already running is not cancelled, one more follows it
     end
 ```
 
@@ -238,7 +238,10 @@ rows at first (`shownTasks`: when there are more, failed first and queued last) 
 and are not refetched on mount. Other tabs pick up both keys via the `storage` event. Invalidation happens at once,
 one per batch answer (all tasks of one `GET /tasks?ids=` are handled in one effect pass, and running tasks are polled
 every 1 s, so listings are not hit more than once a second); only the listings of each task's parent folder and its
-ancestors are refreshed (folders show their size), and archives do not touch listings.
+ancestors are refreshed (folders show their size), and archives do not touch listings. A refresh reloads every loaded
+page of a listing in turn, so it never cancels a reload that is already running (`cancelRefetch: false`): it waits for it
+and then reloads once more, however many refreshes came meanwhile. Otherwise a deeply scrolled folder would start over
+on every refresh and never update during a long upload.
 
 ### Lifecycle of an item in the browser
 
