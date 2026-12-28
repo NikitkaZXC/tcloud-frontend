@@ -56,8 +56,9 @@ globalThis.addEventListener?.('storage', (event) => {
 })
 
 function write(next: string[], nextPending = pending) {
+  const kept = new Set(next)
   ids = next
-  pending = nextPending.filter((id) => next.includes(id))
+  pending = nextPending.filter((id) => kept.has(id))
   try {
     localStorage.setItem(KEY, JSON.stringify(ids.map((id) => ({ id, user_id: owner }))))
     localStorage.setItem(PENDING_KEY, JSON.stringify(pending.map((id) => ({ id, user_id: owner }))))
@@ -87,17 +88,20 @@ export function waitNotice(waiting: TaskWaiting | null, now = Date.now()): strin
 }
 
 export const TASKS_PER_REQUEST = 100
+export const REQUEST_GAP_MS = 200
 
 type Waiter = { resolve: (task: Task) => void; reject: (error: unknown) => void }
 
 export function taskLoader(fetchMany: (ids: string[]) => Promise<Task[]>, wait = 10) {
   let queue = new Map<string, Waiter[]>()
   let timer: ReturnType<typeof setTimeout> | undefined
+  let nextFlush = 0
   const flush = () => {
     const batch = queue
     queue = new Map()
     timer = undefined
     const ids = [...batch.keys()]
+    nextFlush = performance.now() + Math.ceil(ids.length / TASKS_PER_REQUEST) * REQUEST_GAP_MS
     for (let i = 0; i < ids.length; i += TASKS_PER_REQUEST) {
       const chunk = ids.slice(i, i + TASKS_PER_REQUEST)
       fetchMany(chunk).then(
@@ -116,7 +120,7 @@ export function taskLoader(fetchMany: (ids: string[]) => Promise<Task[]>, wait =
   return (id: string) =>
     new Promise<Task>((resolve, reject) => {
       queue.set(id, [...(queue.get(id) ?? []), { resolve, reject }])
-      timer ??= setTimeout(flush, wait)
+      timer ??= setTimeout(flush, Math.max(wait, nextFlush - performance.now()))
     })
 }
 
@@ -125,9 +129,17 @@ export const pollInterval = (status: string | undefined) => (status === 'queued'
 export const MAX_TASKS = 50
 
 export function capTasks(list: string[], keep: string[], max = MAX_TASKS): string[] {
-  const next = [...list]
-  for (let i = next.length - 1; next.length > max && i >= 0; i--) if (!keep.includes(next[i])) next.splice(i, 1)
-  return next.slice(0, max)
+  const kept = new Set(keep)
+  let reported = 0
+  return list.filter((id) => kept.has(id) || ++reported <= max)
+}
+
+export const SHOWN_TASKS = 50
+
+const shownRank = ({ status }: Task) => (status === 'failed' ? 0 : status === 'queued' ? 2 : 1)
+
+export function shownTasks(tasks: Task[], limit: number): Task[] {
+  return tasks.length > limit ? tasks.toSorted((a, b) => shownRank(a) - shownRank(b)).slice(0, limit) : tasks
 }
 
 export function trackTask(id: string) {

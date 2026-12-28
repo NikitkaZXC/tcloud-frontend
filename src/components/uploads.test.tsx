@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import { formatUntil } from '@/lib/format'
-import { trackTask } from '@/lib/tasks'
+import { clearTasks, trackTask } from '@/lib/tasks'
 import { json, renderApp } from '@/test-utils'
 import { UploadsButton, UploadsDialog } from './uploads'
 
@@ -69,4 +69,24 @@ it('says until when Telegram or the send limit holds an upload', async () => {
   const dialog = await screen.findByRole('dialog')
   expect(await within(dialog).findByText(`Telegram попросил подождать до ${time} · На сервере — вкладку можно закрыть`)).toBeTruthy()
   expect(within(dialog).getByText(`Лимит отправки в Telegram: отправится после ${time} · На сервере — вкладку можно закрыть`)).toBeTruthy()
+})
+
+it('shows a page of rows with the failed one first, the rest on demand', async () => {
+  clearTasks()
+  const items = Array.from({ length: 60 }, (_, i) => ({ id: `m${i}`, status: i ? 'queued' : 'failed', path: `tcloud/s/docs/m${i}.bin`, archive: null, file: null, error: null, step: null, source: 'device' }))
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => (url.startsWith('/api/tasks?') ? json(200, { items }) : json(200, []))))
+  items.forEach(({ id }) => trackTask(id))
+  renderApp(
+    <>
+      <UploadsButton />
+      <UploadsDialog />
+    </>,
+  )
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: /требуют внимания: 61/ }))
+  const dialog = await screen.findByRole('dialog')
+  expect(within(dialog).getAllByText(/^m\d+\.bin$/)).toHaveLength(50)
+  expect(within(dialog).getByText('m0.bin')).toBeTruthy()
+  await user.click(within(dialog).getByRole('button', { name: 'Показать ещё (10)' }))
+  expect(within(dialog).getAllByText(/^m\d+\.bin$/)).toHaveLength(60)
 })

@@ -20,7 +20,7 @@ import { filesCount, formatBytes, formatDate, formatDuration, formatShortDate, p
 import { markRead } from '@/lib/reads'
 import { useStorages } from '@/hooks/use-storages'
 import { taskTitle } from '@/lib/names'
-import { type ClearKind, clearNeedsConfirm, clearTasksUrl, forgetTask, forgetTasks, stageLabel, statusLabel, TASK_STATUS, taskFraction, trackTask, useTrackedTasks, waitingText, waitNotice, warningText } from '@/lib/tasks'
+import { type ClearKind, clearNeedsConfirm, clearTasksUrl, forgetTask, forgetTasks, SHOWN_TASKS, shownTasks, stageLabel, statusLabel, TASK_STATUS, taskFraction, trackTask, useTrackedTasks, waitingText, waitNotice, warningText } from '@/lib/tasks'
 import { isMeasured, stepText } from '@/lib/steps'
 import { settingsError, type TasksFilter, updateSettings, useSettings, visibleTasks } from '@/lib/settings'
 import type { Priority, Task, TasksDeleteResponse } from '@/lib/types'
@@ -32,6 +32,7 @@ const FILTERS: [TasksFilter, Key][] = [
 
 export function TasksPage() {
   const ids = useTrackedTasks()
+  const [limit, setLimit] = useState(SHOWN_TASKS)
   const results = useTasks(ids)
   const all = results.map((r) => r.data).filter((t): t is Task => !!t)
   const filter = useSettings().interface.tasks_filter
@@ -64,9 +65,14 @@ export function TasksPage() {
       </div>
       {ids.length === 0 && <p className="text-muted-foreground">{t('tasks.none')}</p>}
       {ids.length > 0 && all.length > 0 && tasks.length === 0 && <p className="text-muted-foreground">{t('tasks.noneActive')}</p>}
-      {tasks.map((task) => (
+      {shownTasks(tasks, limit).map((task) => (
         <TaskCard key={task.id} task={task} />
       ))}
+      {tasks.length > limit && (
+        <Button variant="outline" onClick={() => setLimit(limit + SHOWN_TASKS)}>
+          {t('folder.showMore', { n: tasks.length - limit })}
+        </Button>
+      )}
     </div>
   )
 }
