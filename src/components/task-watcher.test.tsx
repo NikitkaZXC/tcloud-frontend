@@ -45,3 +45,26 @@ it('asks before closing only while bytes are still being sent', async () => {
   act(() => finishSending(id))
   await waitFor(() => expect(closing()).toBe(false))
 })
+
+it('announces unfinished uploads unless another tab is sending them', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => json(200, [])))
+  localStorage.setItem(
+    'tcloud.uploads.sessions',
+    JSON.stringify([{ session_id: 's1', user_id: 'u1', path: 'tcloud/s/big.iso', size: 100, name: 'big.iso', lastModified: 1, expires_at: '2999-01-01T00:00:00Z', encrypt: false }]),
+  )
+  const held = [{ name: 'tcloud.upload.s1', mode: 'exclusive' }]
+  const query = vi.fn(async () => ({ held: [...held] }))
+  Object.defineProperty(navigator, 'locks', { configurable: true, value: { query, request: () => new Promise(() => {}) } })
+  try {
+    const first = renderApp(<TaskWatcher />)
+    await waitFor(() => expect(query).toHaveBeenCalled())
+    await act(async () => {})
+    expect(toast.info).not.toHaveBeenCalled()
+    first.unmount()
+    held.length = 0
+    renderApp(<TaskWatcher />)
+    await waitFor(() => expect(toast.info).toHaveBeenCalledTimes(1))
+  } finally {
+    Reflect.deleteProperty(navigator, 'locks')
+  }
+})

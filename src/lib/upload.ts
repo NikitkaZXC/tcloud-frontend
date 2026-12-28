@@ -167,17 +167,52 @@ function readSessions(fallback: StoredSession[] = []): StoredSession[] {
 
 let stored = readSessions()
 const active = new Set<string>()
-let paused = stored
+let unlocked = new Set<string>()
+const watched = new Set<string>()
+const listPaused = () => stored.filter(({ session_id: id }) => !active.has(id) && (!navigator.locks || unlocked.has(id)))
+let paused = listPaused()
+
+const lockName = (id: string) => `tcloud.upload.${id}`
+
+async function withSessionLock<T>(id: string, run: () => Promise<T>): Promise<T> {
+  if (!navigator.locks) return run()
+  return navigator.locks.request(lockName(id), { ifAvailable: true }, async (lock) => {
+    if (!lock) throw new ApiError(409, { code: 'upload_session_busy', message: 'The upload is running in another tab' })
+    return run()
+  })
+}
+
+export async function syncPausedSessions() {
+  if (!navigator.locks) return
+  const { held = [] } = await navigator.locks.query()
+  const locked = new Set(held.filter((lock) => lock.mode === 'exclusive').map((lock) => lock.name))
+  stored = readSessions(stored)
+  const ids = stored.map((entry) => entry.session_id)
+  unlocked = new Set(ids.filter((id) => !locked.has(lockName(id))))
+  paused = listPaused()
+  listeners.forEach((listener) => listener())
+  for (const id of ids) {
+    if (unlocked.has(id) || active.has(id) || watched.has(id)) continue
+    watched.add(id)
+    navigator.locks.request(lockName(id), { mode: 'shared' }, () => watched.delete(id)).then(syncPausedSessions)
+  }
+}
+
+syncPausedSessions()
+window.addEventListener('storage', (event) => {
+  if (event.key === SESSIONS_KEY) syncPausedSessions()
+})
 
 function writeSessions(next: StoredSession[]) {
   stored = next
-  paused = next.filter((entry) => !active.has(entry.session_id))
+  paused = listPaused()
   try {
     localStorage.setItem(SESSIONS_KEY, JSON.stringify(next))
   } catch {
     return
   } finally {
     listeners.forEach((listener) => listener())
+    syncPausedSessions()
   }
 }
 
@@ -257,7 +292,7 @@ function wait(ms: number, signal?: AbortSignal): Promise<void> {
 }
 
 export function discardSession(id: string) {
-  return settle(deleteSession(id))
+  return settle(withSessionLock(id, () => deleteSession(id)))
 }
 
 async function deleteSession(id: string) {
@@ -281,15 +316,15 @@ async function uploadChunked(file: File, options: UploadOptions, onProgress: (lo
   })
   if (!('session_id' in created)) return created
   if (signal?.aborted) {
-    await discardSession(created.session_id)
+    await deleteSession(created.session_id)
     throw cancelled()
   }
   const entry = { session_id: created.session_id, user_id: created.user_id, path: created.path, size: file.size, name: file.name, lastModified: file.lastModified, expires_at: created.expires_at, encrypt: options.encrypt }
-  return sendChunks(entry, file, created, onProgress, signal)
+  return withSessionLock(entry.session_id, () => sendChunks(entry, file, created, onProgress, signal))
 }
 
 export function resumeUpload(entry: StoredSession, file: File, onProgress: (loaded: number) => void, signal?: AbortSignal): Promise<Task> {
-  return settle(sendChunks(entry, file, null, onProgress, signal))
+  return settle(withSessionLock(entry.session_id, () => sendChunks(entry, file, null, onProgress, signal)))
 }
 
 async function sendChunks(entry: StoredSession, file: File, session: UploadSession | null, onProgress: (loaded: number) => void, signal?: AbortSignal): Promise<Task> {
@@ -328,8 +363,8 @@ async function sendChunks(entry: StoredSession, file: File, session: UploadSessi
       if (task) return task
     } else if (transient(e) || (e instanceof ApiError && e.status === 401)) releaseSession(id)
     else if (e instanceof ApiError && e.status === 403) forgetSession(id)
-    else if (isAbort(e)) await discardSession(id)
-    else discardSession(id)
+    else if (isAbort(e)) await deleteSession(id)
+    else settle(deleteSession(id))
     throw e
   }
 }

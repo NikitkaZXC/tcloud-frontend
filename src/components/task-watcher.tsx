@@ -8,7 +8,7 @@ import { useStorages } from '@/hooks/use-storages'
 import { TASK_EVENT } from '@/lib/features'
 import { taskTitle } from '@/lib/names'
 import { forgetTask, forgetTasks, isPending, refreshFolders, reportTask, taskFolders, useTrackedTasks } from '@/lib/tasks'
-import { getPausedSessions, useSending } from '@/lib/upload'
+import { getPausedSessions, syncPausedSessions, useSending } from '@/lib/upload'
 import { openUploads } from '@/lib/commands'
 import { t } from '@/lib/i18n'
 import { isTorrent } from '@/lib/torrents'
@@ -52,13 +52,15 @@ export function TaskWatcher() {
   const storages = useStorages()
 
   useEffect(() => {
-    const paused = getPausedSessions()
-    if (pausedShown || !paused.length) return
-    pausedShown = true
-    toast.info(t('uploads.pausedFound', { n: paused.length }), {
-      id: 'paused-uploads',
-      duration: 15000,
-      action: { label: t('uploads.show'), onClick: openUploads },
+    syncPausedSessions().then(() => {
+      const paused = getPausedSessions()
+      if (pausedShown || !paused.length) return
+      pausedShown = true
+      toast.info(t('uploads.pausedFound', { n: paused.length }), {
+        id: 'paused-uploads',
+        duration: 15000,
+        action: { label: t('uploads.show'), onClick: openUploads },
+      })
     })
   }, [])
 

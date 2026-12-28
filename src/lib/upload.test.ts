@@ -265,6 +265,142 @@ describe('chunked upload', () => {
     void pending
   })
 
+  function fakeLocks() {
+    type Waiter = { name: string; mode: string; grant: () => void }
+    let held: { name: string; mode: string }[] = []
+    let queue: Waiter[] = []
+    const blocked = (name: string, mode: string) => held.some((lock) => lock.name === name && (mode === 'exclusive' || lock.mode === 'exclusive'))
+    const pump = () => {
+      const ready = queue.filter((item) => !blocked(item.name, item.mode))
+      queue = queue.filter((item) => !ready.includes(item))
+      ready.forEach((item) => item.grant())
+    }
+    const locks = {
+      query: async () => ({ held: [...held], pending: [] }),
+      request: (name: string, { mode = 'exclusive', ifAvailable = false }: LockOptions, run: (lock: unknown) => unknown) =>
+        new Promise((resolve, reject) => {
+          const grant = () => {
+            const lock = { name, mode }
+            held.push(lock)
+            Promise.resolve(run(lock)).then(resolve, reject).finally(() => {
+              held = held.filter((item) => item !== lock)
+              pump()
+            })
+          }
+          if (!blocked(name, mode)) grant()
+          else if (ifAvailable) Promise.resolve(run(null)).then(resolve, reject)
+          else queue.push({ name, mode, grant })
+        }),
+    }
+    Object.defineProperty(navigator, 'locks', { configurable: true, value: locks })
+    return {
+      closeTab() {
+        held = []
+        pump()
+      },
+    }
+  }
+
+  async function openTab() {
+    vi.resetModules()
+    const tab = await import('./upload')
+    tab.claimLocalState('u1')
+    await tab.syncPausedSessions?.()
+    return tab
+  }
+
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 5))
+  const pausedIds = (tab: { getPausedSessions: typeof getPausedSessions }) => tab.getPausedSessions().map((entry) => entry.session_id)
+
+  describe('in two tabs', () => {
+    afterEach(() => {
+      Reflect.deleteProperty(navigator, 'locks')
+      localStorage.clear()
+    })
+
+    async function sendInFirstTab() {
+      let hang = true
+      const calls = fakeXhr((method) => {
+        if (method === 'POST') return { status: 201, body: session(0) }
+        if (method === 'GET') return { status: 200, body: session(0) }
+        if (method === 'DELETE') return { status: 204 }
+        return hang ? null : { status: 202, body: { id: 's1', status: 'queued' } }
+      })
+      const a = await openTab()
+      const controller = new AbortController()
+      const upload = a.uploadFile(big, options, () => {}, controller.signal).catch((e) => e)
+      await vi.waitFor(() => expect(calls.some((call) => call.startsWith('PUT'))).toBe(true))
+      const entry = JSON.parse(localStorage.getItem('tcloud.uploads.sessions')!)[0]
+      return { a, calls, controller, upload, entry, answer: () => (hang = false) }
+    }
+
+    it('neither lists nor touches an upload another tab is sending', async () => {
+      fakeLocks()
+      const { a, calls, controller, upload, entry } = await sendInFirstTab()
+      const b = await openTab()
+      expect(pausedIds(b)).toEqual([])
+      const before = [...calls]
+      await expect(b.discardSession('s1')).rejects.toMatchObject({ code: 'upload_session_busy' })
+      await expect(b.resumeUpload(entry, big, () => {})).rejects.toMatchObject({ code: 'upload_session_busy' })
+      expect(calls).toEqual(before)
+      expect(JSON.parse(localStorage.getItem('tcloud.uploads.sessions')!)).toEqual([entry])
+      controller.abort()
+      expect(isAbort(await upload)).toBe(true)
+      expect(calls.at(-1)).toBe('DELETE /api/uploads/sessions/s1')
+      await settled()
+      expect(pausedIds(a)).toEqual([])
+      expect(pausedIds(b)).toEqual([])
+    })
+
+    it('lists the upload once its tab is closed and can discard it', async () => {
+      const locks = fakeLocks()
+      const { calls } = await sendInFirstTab()
+      const b = await openTab()
+      expect(pausedIds(b)).toEqual([])
+      locks.closeTab()
+      await vi.waitFor(() => expect(pausedIds(b)).toEqual(['s1']))
+      await b.discardSession('s1')
+      expect(calls.at(-1)).toBe('DELETE /api/uploads/sessions/s1')
+      expect(pausedIds(b)).toEqual([])
+    })
+
+    it('resumes the upload of a closed tab that started after this one was opened', async () => {
+      const locks = fakeLocks()
+      const b = await openTab()
+      const { entry, answer } = await sendInFirstTab()
+      window.dispatchEvent(new StorageEvent('storage', { key: 'tcloud.uploads.sessions' }))
+      await settled()
+      expect(pausedIds(b)).toEqual([])
+      locks.closeTab()
+      await vi.waitFor(() => expect(pausedIds(b)).toEqual(['s1']))
+      answer()
+      expect(await b.resumeUpload(entry, big, () => {})).toMatchObject({ id: 's1' })
+      await settled()
+      expect(pausedIds(b)).toEqual([])
+    })
+
+    it('releases the lock when the upload fails', async () => {
+      fakeLocks()
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 401 })))
+      fakeXhr((method) => (method === 'POST' ? { status: 201, body: session(0) } : method === 'PUT' ? { status: 401, body: { error: { code: 'token_expired', message: 'x' } } } : { status: 204 }))
+      const a = await openTab()
+      await expect(a.uploadFile(big, options, () => {})).rejects.toMatchObject({ status: 401 })
+      await vi.waitFor(() => expect(pausedIds(a)).toEqual(['s1']))
+      const b = await openTab()
+      expect(pausedIds(b)).toEqual(['s1'])
+      await b.discardSession('s1')
+      expect(pausedIds(b)).toEqual([])
+    })
+
+    it('lists and discards every session when Web Locks is missing', async () => {
+      const { calls } = await sendInFirstTab()
+      const b = await openTab()
+      expect(pausedIds(b)).toEqual(['s1'])
+      await b.discardSession('s1')
+      expect(calls.at(-1)).toBe('DELETE /api/uploads/sessions/s1')
+    })
+  })
+
   it('retries the session delete on transient errors', async () => {
     let failed = false
     const calls = fakeXhr(() => {
